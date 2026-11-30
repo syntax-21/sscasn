@@ -1,0 +1,47 @@
+# CASNHub · Radar Formasi CASN 2026
+
+Website statis ringan (zero-build, siap deploy langsung ke **GitHub Pages**) untuk menjelajah, membandingkan, dan menganalisis formasi CASN 2026 lintas instansi.
+
+## Fitur Utama
+
+- **Jelajah Formasi**: Pencarian instan (`/`) lintas jabatan, instansi, lokasi, dan jurusan, dengan filter Jenis Pengadaan, Instansi, Jurusan (multi-pilih), 38 Provinsi, Jenjang Pendidikan, Jenis Formasi, Usia, Gaji Minimum, dan Syarat STR. Mendukung tampilan **Kartu Ringkas** & **Tabel Padat**.
+- **Profil Pencocokan Saya**: Simpan jurusan, usia, dan target gaji di browser (`localStorage`) agar formasi yang sesuai langsung tersaring dan jurusan cocok otomatis ditandai.
+- **Detail & Checklist Berkas Interaktif**: Drawer slide-over berisi uraian tugas, daftar jurusan, jadwal instansi terkait, tombol salin ringkasan, dan **checklist berkas persyaratan** yang tersimpan otomatis.
+- **Bandingkan (Side-by-Side)**: Bandingkan hingga 4 formasi berdampingan dengan highlight otomatis gaji tertinggi dan kuota kursi terbanyak.
+- **Analitik & Insight Jurusan**: Grafik interaktif distribusi instansi, pengadaan, jenjang, rentang gaji, top jabatan, top jurusan (klik grafik untuk langsung filter di Jelajah), plus log riwayat pembaruan data.
+- **Linimasa + Export Kalender (`.ics`)**: Pantau tahapan rekrutmen dengan indikator status/countdown hari dan unduh jadwal langsung ke Google/Apple/Outlook Calendar.
+- **Favorit + Catatan + Ekspor CSV**: Simpan formasi incaran lengkap dengan catatan pribadi, status kesiapan berkas, dan ekspor ke CSV.
+- **Mode Terang & Gelap + Responsif Mobile**: Navigasi bawah khusus layar ponsel.
+
+## Cara Deploy ke GitHub Pages
+
+1. Buat repository baru di GitHub (misalnya `casnhub-2026`).
+2. Push seluruh isi folder ini ke branch `main`:
+   ```bash
+   git init
+   git add .
+   git commit -m "Initial CASNHub 2026"
+   git branch -M main
+   git remote add origin https://github.com/<username>/casnhub-2026.git
+   git push -u origin main
+   ```
+3. Buka **Settings → Pages** di repository GitHub kamu:
+   - Pada **Source**, pilih **GitHub Actions** (workflow `.github/workflows/deploy.yml` sudah siap pakai) — atau pilih **Deploy from a branch** → `main` / `/ (root)`.
+4. Selesai! Situs langsung aktif di `https://<username>.github.io/casnhub-2026/`.
+
+## Memperbarui Snapshot Data
+
+Jalankan kapan saja (butuh Node.js 18+):
+```bash
+node scripts/sync-data.mjs
+```
+
+## Menjalankan Secara Lokal
+
+Bisa langsung **double-click `index.html`** di browser (tidak butuh server lokal!), atau kalau ingin pakai server lokal:
+```bash
+npx serve .
+# atau
+python -m http.server 8080
+```
+Lalu buka `http://localhost:8080`.
