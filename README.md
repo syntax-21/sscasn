@@ -29,9 +29,14 @@ Website statis ringan (zero-build, siap deploy langsung ke **GitHub Pages**) unt
    - Pada **Source**, pilih **GitHub Actions** (workflow `.github/workflows/deploy.yml` sudah siap pakai) — atau pilih **Deploy from a branch** → `main` / `/ (root)`.
 4. Selesai! Situs langsung aktif di `https://<username>.github.io/casnhub-2026/`.
 
-## Memperbarui Snapshot Data
+## Auto-Sync Data Otomatis (Setiap 5 Jam)
 
-Jalankan kapan saja (butuh Node.js 18+):
+Workflow `.github/workflows/sync-data.yml` otomatis berjalan setiap **5 jam sekali** di GitHub Actions:
+- Menjalankan `node scripts/sync-data.mjs` untuk menarik data formasi, tahapan, riwayat update, dan logo instansi baru (jika ada).
+- Jika ada perubahan data, otomatis melakukan commit ke `main` dan langsung men-deploy ulang GitHub Pages.
+- Kamu juga bisa memicu update kapan saja secara manual lewat tab **Actions → Auto-Sync Data CASN (Setiap 5 Jam) → Run workflow**.
+
+Atau jalankan secara manual di lokal (butuh Node.js 18+):
 ```bash
 node scripts/sync-data.mjs
 ```
