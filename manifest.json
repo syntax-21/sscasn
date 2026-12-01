@@ -1,0 +1,18 @@
+{
+  "name": "Radar Formasi CASN 2026",
+  "short_name": "CASN 2026",
+  "description": "Jelajahi, bandingkan, dan analisis formasi CASN 2026 lintas instansi berdasarkan jurusan, usia, jenjang, gaji, dan lokasi.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f6f8fb",
+  "theme_color": "#2563eb",
+  "lang": "id",
+  "icons": [
+    {
+      "src": "./assets/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

@@ -2,7 +2,7 @@
   'use strict';
   window.CASNHub = window.CASNHub || {};
 
-// js/state.js — Central state, data loader, formatters, and localStorage persistence
+// js/state.js — Central state, data loader, formatters, URL state sync, and localStorage persistence
 
 const PROVINCES = [
   'Aceh', 'Sumatera Utara', 'Sumatera Barat', 'Riau', 'Jambi',
@@ -15,11 +15,25 @@ const PROVINCES = [
   'Papua Tengah', 'Papua Pegunungan', 'Papua Barat Daya'
 ];
 
+const JENJANG_ORDER = [
+  'SLTA',
+  'SLTA Kejuruan',
+  'SLTA Keguruan',
+  'Diploma III/Sarjana Muda',
+  'Diploma IV',
+  'S-1/Sarjana',
+  'Profesi',
+  'S-2',
+  'Spesialis',
+  'Subspesialis',
+  'S-3/Doktor'
+];
+
 const BADGE_PALETTE = [
   '#2563eb', '#059669', '#7c3aed', '#d97706', '#0891b2',
   '#db2777', '#4f46e5', '#0d9488', '#ea580c', '#16a34a',
   '#9333ea', '#0284c7', '#be123c', '#0f766e', '#ca8a04',
-  '#1d4ed8', '#15803d', '#6d28d9', '#b45309'
+  '#1d4ed8', '#15803d', '#6d28d9', '#b45309', '#0369a1'
 ];
 
 const INSTANSI_SHORT = {
@@ -33,8 +47,10 @@ const INSTANSI_SHORT = {
   'Kementerian Agama': 'KMA',
   'Kementerian Hak Asasi Manusia': 'KHAM',
   'Kementerian Hukum': 'KMH',
+  'Kementerian Imigrasi dan Pemasyarakatan': 'KIP',
   'Kementerian Kehutanan': 'KHT',
   'Kementerian Kelautan dan Perikanan': 'KKP',
+  'Kementerian Kependudukan Dan Pembangunan Keluarga/Badan Kependudukan Dan Keluarga Berencana Nasional': 'BKKBN',
   'Kementerian Keuangan': 'KMK',
   'Kementerian Koperasi': 'KOP',
   'Kementerian Luar Negeri': 'KML',
@@ -48,7 +64,7 @@ function getInstansiBadge(idx, name) {
   let abbr = INSTANSI_SHORT[name];
   if (!abbr) {
     if (name.includes('BKKBN') || name.includes('Kependudukan')) {
-      abbr = 'BKK';
+      abbr = 'BKKBN';
     } else {
       const words = name.replace(/[^A-Za-z\s]/g, '').split(/\s+/).filter(w => w.length > 2);
       abbr = words.slice(0, 3).map(w => w[0]).join('').toUpperCase() || 'ASN';
@@ -71,12 +87,14 @@ function renderInstansiLogo(idxOrName, size = 34) {
 
   const badge = getInstansiBadge(idx >= 0 ? idx : name.length, name);
   const rawPath = idx >= 0 && dict?.instansiLogo ? dict.instansiLogo[idx] : null;
-  const fontSize = Math.max(9, Math.round(size * 0.32));
+  const fontSize = Math.max(8, Math.round(size * 0.3));
   const radius = Math.max(6, Math.round(size * 0.26));
 
   if (rawPath) {
-    const fname = rawPath.split('/').pop();
-    return `<span class="inst-logo-tile" style="width:${size}px;height:${size}px;border-radius:${radius}px;"><img src="./assets/logo/${escapeHtml(fname)}" alt="${escapeHtml(name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.hidden=false;"><span class="inst-mono" hidden style="width:100%;height:100%;font-size:${fontSize}px;border-radius:${radius - 2}px;background:${badge.color}">${escapeHtml(badge.abbr)}</span></span>`;
+    const fname = String(rawPath).split('?')[0].split('#')[0].split('/').pop();
+    if (fname) {
+      return `<span class="inst-logo-tile" style="width:${size}px;height:${size}px;border-radius:${radius}px;"><img src="./assets/logo/${escapeHtml(fname)}" alt="${escapeHtml(name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.hidden=false;"><span class="inst-mono" hidden style="width:100%;height:100%;font-size:${fontSize}px;border-radius:${radius - 2}px;background:${badge.color}">${escapeHtml(badge.abbr)}</span></span>`;
+    }
   }
 
   return `<span class="inst-mono" style="width:${size}px;height:${size}px;font-size:${fontSize}px;border-radius:${radius}px;background:${badge.color}">${escapeHtml(badge.abbr)}</span>`;
@@ -90,6 +108,79 @@ function escapeHtml(str) {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+function sanitizeCsvCell(val) {
+  const s = String(val ?? '');
+  const safe = /^[=+\-@\t\r]/.test(s) ? "'" + s : s;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+function normalizeExternalUrl(raw) {
+  if (raw == null) return null;
+  let s = String(raw).trim();
+  if (!s || s === '-' || s === '—' || s === '#' || s.toLowerCase() === 'null') return null;
+  if (!/^[a-zA-Z][a-zA-Z\d+\-.]*:/.test(s)) {
+    if (s.includes('.')) s = 'https://' + s.replace(/^\/+/, '');
+    else return null;
+  }
+  try {
+    const parsed = new URL(s);
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return null;
+    return parsed.href;
+  } catch {
+    return null;
+  }
+}
+
+const METODE_META = {
+  full_cat: { label: 'Full CAT', shortLabel: 'Full CAT', tagClass: 'tag-emerald' },
+  non_cat: { label: 'Ada Non-CAT', shortLabel: 'Non-CAT', tagClass: 'tag-amber' },
+  mixed: { label: 'CAT / Non-CAT', shortLabel: 'Campuran', tagClass: 'tag-amber' },
+  unknown: { label: 'Cek Pengumuman', shortLabel: 'Cek Pengumuman', tagClass: '' }
+};
+
+const TOEFL_REQ_REGEX = /toefl|ielts|toeic|pte\s*academic|ept\b|bahasa\s+inggris|bahasa\s+asing|bahasa\s+spanyol|bahasa\s+prancis/i;
+
+const DOC_CATEGORIES = [
+  { id: 'pasfoto', label: 'Pasfoto Formal 4×6 (Latar Merah)', hint: 'Terbaru maks. 6 bulan terakhir' },
+  { id: 'ijazah', label: 'Ijazah Asli (+ Penyetaraan LN)', hint: 'Scan berwarna asli, bukan legalisir' },
+  { id: 'transkrip', label: 'Transkrip Nilai Asli / Rapor', hint: 'Scan berwarna asli dengan IPK/nilai' },
+  { id: 'akreditasi', label: 'Bukti Akreditasi PT / Prodi', hint: 'Tangkap layar / sertifikat BAN-PT / PDDikti / LAM' },
+  { id: 'lamaran', label: 'Surat Lamaran + e-Meterai / Meterai', hint: 'Ditandatangani & bermeterai Rp10.000' },
+  { id: 'pernyataan', label: 'Surat Pernyataan Instansi', hint: 'Surat pernyataan bebas hukum / bersedia penempatan' },
+  { id: 'skck', label: 'SKCK Kepolisian', hint: 'Surat Keterangan Catatan Kepolisian masih berlaku' },
+  { id: 'sehat', label: 'Surat Keterangan Sehat / BMI / Buta Warna', hint: 'Dari dokter pemerintah / RS pemerintah' },
+  { id: 'akta', label: 'Akta Kelahiran / Surat Lahir', hint: 'Dokumen identitas kelahiran resmi' },
+  { id: 'bahasa', label: 'Sertifikat TOEFL / IELTS / Bahasa Asing', hint: 'Masih berlaku dari lembaga resmi' },
+  { id: 'belum_menikah', label: 'Surat Keterangan Belum Menikah', hint: 'Dari Lurah / Kepala Desa sesuai KTP' }
+];
+
+function stripHtmlTags(str) {
+  if (str == null) return '';
+  return String(str)
+    .replace(/<[^>]+>/g, '')
+    .replace(/\r?\n+/g, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+function getReqDocCategory(rawText) {
+  const t = stripHtmlTags(rawText).toLowerCase();
+  if (!t) return null;
+  if (/cum\s*laude|lulusan\s+terbaik/.test(t)) return null;
+  if (/pasfoto|pas\s*foto/.test(t)) return 'pasfoto';
+  if (/ijazah/.test(t)) return 'ijazah';
+  if (/akreditasi/.test(t)) return 'akreditasi';
+  if (/transkrip|rapor/.test(t)) return 'transkrip';
+  if (/surat\s+lamaran/.test(t)) return 'lamaran';
+  if (/surat\s+pernyataan/.test(t)) return 'pernyataan';
+  if (/skck|catatan\s+kepolisian/.test(t)) return 'skck';
+  if (/buta\s+warna|body\s+mass\s+index|surat\s+keterangan\s+sehat|surat\s+keterangan\s+dokter/.test(t)) return 'sehat';
+  if (/akta\s+kelahiran|surat\s+keterangan\s+lahir/.test(t)) return 'akta';
+  if (TOEFL_REQ_REGEX.test(t)) return 'bahasa';
+  if (/belum\s+(?:pernah\s+)?menikah/.test(t)) return 'belum_menikah';
+  return null;
 }
 
 const numFmt = new Intl.NumberFormat('id-ID');
@@ -133,15 +224,91 @@ function fmtDateTimeID(iso) {
   if (Number.isNaN(d.getTime())) return iso;
   return d.toLocaleDateString('id-ID', {
     day: 'numeric', month: 'short', year: 'numeric',
-    hour: '2-digit', minute: '2-digit'
+    hour: '2-digit', minute: '2-digit',
+    timeZone: 'Asia/Jakarta'
   }) + ' WIB';
 }
 
 function fmtDateID(str) {
   if (!str) return '—';
-  const d = new Date(str.replace(' ', 'T'));
+  const normalized = str.includes('T') || str.includes('+') || str.endsWith('Z')
+    ? str
+    : str.replace(' ', 'T') + '+07:00';
+  const d = new Date(normalized);
   if (Number.isNaN(d.getTime())) return str;
-  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+  return d.toLocaleDateString('id-ID', {
+    day: 'numeric', month: 'short', year: 'numeric',
+    timeZone: 'Asia/Jakarta'
+  });
+}
+
+function parseDT(str) {
+  if (!str) return null;
+  const normalized = str.includes('T') || str.includes('+') || str.endsWith('Z')
+    ? str
+    : str.replace(' ', 'T') + '+07:00';
+  const d = new Date(normalized);
+  return Number.isNaN(d.getTime()) ? null : d;
+}
+
+function getStageStatus(mulaiStr, akhirStr, now = new Date()) {
+  const start = parseDT(mulaiStr);
+  const end = parseDT(akhirStr);
+  if (!start || !end) return { code: 'upcoming', label: 'Terjadwal', countdown: '' };
+
+  const dayMs = 86_400_000;
+  if (now > end) {
+    return { code: 'done', label: 'Selesai', countdown: '' };
+  }
+  if (now >= start && now <= end) {
+    const daysLeft = Math.max(0, Math.ceil((end - now) / dayMs));
+    return {
+      code: 'live',
+      label: 'Berlangsung',
+      countdown: daysLeft === 0 ? 'Berakhir hari ini' : `Sisa ${daysLeft} hari`
+    };
+  }
+  const daysTo = Math.max(1, Math.ceil((start - now) / dayMs));
+  return {
+    code: 'upcoming',
+    label: 'Akan Datang',
+    countdown: `H-${daysTo}`
+  };
+}
+
+function deriveKabLabel(names) {
+  const clean = names.find(n => !n.includes('|') && /^(Kab\.|Kota|Adm\.)/i.test(n));
+  if (clean) return clean.trim();
+
+  for (const n of names) {
+    const kppgMatch = n.match(/KPPG\s+Kelas\s+[IVX]+\s+([^|]+)/i);
+    if (kppgMatch) {
+      return kppgMatch[1].replace(/\s+\d+$/, '').trim();
+    }
+  }
+  for (const n of names) {
+    const polMatch = n.match(/POLRES(?:TA|TABES)?\s+(.+?)(?:\s+POLDA|$)/i);
+    if (polMatch) {
+      return toTitleCase(polMatch[1].trim());
+    }
+  }
+  const segs = names[0].split('|').map(s => s.trim()).filter(Boolean);
+  return segs[segs.length - 1] || names[0];
+}
+
+function toTitleCase(str) {
+  return str.toLowerCase().replace(/\b\w/g, c => c.toUpperCase());
+}
+
+function sortJenjangTokens(tokens) {
+  return [...tokens].sort((a, b) => {
+    const ia = JENJANG_ORDER.indexOf(a);
+    const ib = JENJANG_ORDER.indexOf(b);
+    if (ia >= 0 && ib >= 0) return ia - ib;
+    if (ia >= 0) return -1;
+    if (ib >= 0) return 1;
+    return a.localeCompare(b, 'id');
+  });
 }
 
 // LocalStorage helpers
@@ -166,14 +333,20 @@ const defaultFilters = () => ({
   jenis: '',
   instansi: '',
   prov: '',
+  kab: '',
   gp: '',
   jurusan: [],
+  includeNoJur: false,
   usia: '',
   minGaji: '',
+  maxGaji: '',
   onlyWithSalary: false,
   strMode: 'all', // all | no | yes
+  toeflMode: 'all', // all | no | yes
+  onlyLatestUpdate: false,
+  metode: 'all', // all | full_cat | non_cat | mixed | unknown
   sort: 'salary_desc',
-  viewMode: 'cards', // cards | table
+  viewMode: 'cards', // cards | table | grouped
   page: 1,
   pageSize: 30
 });
@@ -186,20 +359,29 @@ const store = {
   rows: [],
   rowMap: new Map(),
   tahapan: [],
+  tahapanByRekId: new Map(),
   updates: null,
+  latestUpdatedInstansi: new Set(),
+  latestUpdateMeta: null,
+  reqCategoryByIdx: [],
+  metodeConfig: null,
   meta: null,
   totalKebutuhan: 0,
   jenjangList: [],
+  kabMap: new Map(),
+  kabList: [],
 
   // Persisted user data
   favorites: new Set(loadLS('favorites', [])),
   compareIds: loadLS('compareIds', []),
   profile: loadLS('profile', { active: false, usia: '', jurusan: [], minGaji: '' }),
   checklists: loadLS('checklists', {}),
+  globalDocs: new Set(loadLS('globalDocs', [])),
   notes: loadLS('notes', {}),
 
   // UI state
   route: 'jelajah',
+  drawerId: null,
   filters: defaultFilters(),
   analitik: {
     metric: 'kebutuhan', // kebutuhan | formasi
@@ -234,6 +416,12 @@ const store = {
     this.notify('fav');
   },
 
+  clearFavorites() {
+    this.favorites.clear();
+    saveLS('favorites', []);
+    this.notify('fav');
+  },
+
   toggleCompare(id) {
     const idx = this.compareIds.indexOf(id);
     if (idx >= 0) {
@@ -264,7 +452,55 @@ const store = {
     this.notify('profile');
   },
 
+  isReqChecked(rowId, reqIdx) {
+    const catId = this.reqCategoryByIdx?.[reqIdx] || null;
+    if (catId && this.globalDocs.has(catId)) {
+      return { checked: true, viaGlobal: true, catId };
+    }
+    const list = this.checklists[rowId];
+    return {
+      checked: Array.isArray(list) && list.includes(reqIdx),
+      viaGlobal: false,
+      catId
+    };
+  },
+
+  getRowChecklistProgress(r) {
+    const reqs = Array.isArray(r?.req) ? r.req : [];
+    let done = 0;
+    for (const [reqIdx] of reqs) {
+      if (this.isReqChecked(r.id, reqIdx).checked) done++;
+    }
+    return { done, total: reqs.length };
+  },
+
+  toggleGlobalDoc(catId) {
+    if (!catId) return;
+    if (this.globalDocs.has(catId)) {
+      this.globalDocs.delete(catId);
+    } else {
+      this.globalDocs.add(catId);
+    }
+    saveLS('globalDocs', [...this.globalDocs]);
+    this.notify('checklist');
+  },
+
+  clearGlobalDocs() {
+    this.globalDocs.clear();
+    saveLS('globalDocs', []);
+    this.notify('checklist');
+  },
+
   toggleChecklist(rowId, reqIdx) {
+    const catId = this.reqCategoryByIdx?.[reqIdx] || null;
+    if (catId && this.globalDocs.has(catId)) {
+      this.globalDocs.delete(catId);
+      saveLS('globalDocs', [...this.globalDocs]);
+      const cat = DOC_CATEGORIES.find(c => c.id === catId);
+      showToast(`"${cat?.label || 'Dokumen'}" dihapus dari Dompet Berkas Global`);
+      this.notify('checklist');
+      return;
+    }
     const cur = new Set(this.checklists[rowId] || []);
     if (cur.has(reqIdx)) cur.delete(reqIdx);
     else cur.add(reqIdx);
@@ -281,17 +517,241 @@ const store = {
 
   resetFilters() {
     const viewMode = this.filters.viewMode;
-    this.filters = { ...defaultFilters(), viewMode };
+    const pageSize = this.filters.pageSize;
+    this.filters = { ...defaultFilters(), viewMode, pageSize };
+    syncHashFromState();
     this.notify('filters');
   },
 
   jumpToExplorer(patch) {
     const viewMode = this.filters.viewMode;
-    this.filters = { ...defaultFilters(), viewMode, ...patch, page: 1 };
-    window.location.hash = '#jelajah';
+    const pageSize = this.filters.pageSize;
+    this.filters = { ...defaultFilters(), viewMode, pageSize, ...patch, page: 1 };
+    this.route = 'jelajah';
+    this.drawerId = null;
+    syncHashFromState(true);
     this.notify('filters');
+  },
+
+  exportUserBackup() {
+    return {
+      app: 'CASNHub',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      favorites: [...this.favorites],
+      compareIds: [...this.compareIds],
+      profile: this.profile,
+      checklists: this.checklists,
+      globalDocs: [...this.globalDocs],
+      notes: this.notes
+    };
+  },
+
+  importUserBackup(payload) {
+    if (!payload || typeof payload !== 'object' || payload.app !== 'CASNHub') {
+      throw new Error('Format file backup tidak valid');
+    }
+    const validRow = (id) => typeof id === 'string' && (!this.loaded || this.rowMap.has(id));
+    if (Array.isArray(payload.favorites)) {
+      this.favorites = new Set(payload.favorites.filter(validRow));
+      saveLS('favorites', [...this.favorites]);
+    }
+    if (Array.isArray(payload.compareIds)) {
+      this.compareIds = payload.compareIds.filter(validRow).slice(0, 4);
+      saveLS('compareIds', this.compareIds);
+    }
+    if (payload.profile && typeof payload.profile === 'object') {
+      const jurCount = this.dict?.jurusan?.length || Infinity;
+      this.profile = {
+        active: Boolean(payload.profile.active),
+        usia: payload.profile.usia != null ? String(payload.profile.usia) : '',
+        minGaji: payload.profile.minGaji != null ? String(payload.profile.minGaji) : '',
+        jurusan: Array.isArray(payload.profile.jurusan)
+          ? payload.profile.jurusan.filter(n => Number.isInteger(n) && n >= 0 && n < jurCount)
+          : []
+      };
+      saveLS('profile', this.profile);
+    }
+    if (payload.checklists && typeof payload.checklists === 'object') {
+      const next = {};
+      for (const [k, v] of Object.entries(payload.checklists)) {
+        if (validRow(k) && Array.isArray(v)) {
+          next[k] = v.filter(Number.isInteger);
+        }
+      }
+      this.checklists = next;
+      saveLS('checklists', this.checklists);
+    }
+    if (Array.isArray(payload.globalDocs)) {
+      const validCats = new Set(DOC_CATEGORIES.map(c => c.id));
+      this.globalDocs = new Set(payload.globalDocs.filter(id => validCats.has(id)));
+      saveLS('globalDocs', [...this.globalDocs]);
+    }
+    if (payload.notes && typeof payload.notes === 'object') {
+      const next = {};
+      for (const [k, v] of Object.entries(payload.notes)) {
+        if (validRow(k) && typeof v === 'string' && v.trim()) {
+          next[k] = v;
+        }
+      }
+      this.notes = next;
+      saveLS('notes', this.notes);
+    }
+    this.notify('backup');
   }
 };
+
+function getRelatedTahapan(row) {
+  if (!row) return null;
+  if (row.r && store.tahapanByRekId.has(row.r)) {
+    return store.tahapanByRekId.get(row.r);
+  }
+  const inst = store.dict?.instansi?.[row.i];
+  const peng = store.dict?.pengadaan?.[row.p];
+  return store.tahapan.find(t => t.instansi === inst && t.pengadaan === peng)
+    || store.tahapan.find(t => t.instansi === inst)
+    || null;
+}
+
+function getEffectiveFilters() {
+  const f = store.filters;
+  const p = store.profile;
+  const effJur = new Set(f.jurusan || []);
+  if (p.active && Array.isArray(p.jurusan)) {
+    for (const j of p.jurusan) effJur.add(j);
+  }
+  const effUsia = f.usia !== '' ? Number(f.usia) : (p.active && p.usia !== '' ? Number(p.usia) : null);
+  const effMinGaji = f.minGaji !== '' ? Number(f.minGaji) : (p.active && p.minGaji !== '' ? Number(p.minGaji) : null);
+  const effMaxGaji = f.maxGaji !== '' ? Number(f.maxGaji) : null;
+  return { effJur, effUsia, effMinGaji, effMaxGaji };
+}
+
+function buildHashString() {
+  const route = store.route || 'jelajah';
+  const params = new URLSearchParams();
+
+  if (route === 'jelajah') {
+    const f = store.filters;
+    if (f.q) params.set('q', f.q);
+    if (f.event !== '') params.set('ev', f.event);
+    if (f.pengadaan !== '') params.set('peng', f.pengadaan);
+    if (f.jenis !== '') params.set('jen', f.jenis);
+    if (f.instansi !== '') params.set('inst', f.instansi);
+    if (f.prov !== '') params.set('prov', f.prov);
+    if (f.kab !== '') params.set('kab', f.kab);
+    if (f.gp !== '') params.set('gp', f.gp);
+    if (f.jurusan.length) params.set('jur', f.jurusan.join(','));
+    if (f.includeNoJur) params.set('nojur', '1');
+    if (f.usia !== '') params.set('usia', f.usia);
+    if (f.minGaji !== '') params.set('gaji', f.minGaji);
+    if (f.maxGaji !== '') params.set('maxgaji', f.maxGaji);
+    if (f.onlyWithSalary) params.set('sal', '1');
+    if (f.strMode !== 'all') params.set('str', f.strMode);
+    if (f.toeflMode !== 'all') params.set('toefl', f.toeflMode);
+    if (f.onlyLatestUpdate) params.set('upd', '1');
+    if (f.metode !== 'all') params.set('met', f.metode);
+    if (f.sort !== 'salary_desc') params.set('sort', f.sort);
+    if (f.viewMode !== 'cards') params.set('view', f.viewMode);
+    if (f.page > 1) params.set('page', String(f.page));
+    if (f.pageSize !== 30) params.set('ps', String(f.pageSize));
+    if (store.drawerId) params.set('id', store.drawerId);
+  } else if (route === 'analitik') {
+    if (store.analitik.metric !== 'kebutuhan') params.set('metric', store.analitik.metric);
+    if (store.analitik.jurusanIdx !== '') params.set('jur', store.analitik.jurusanIdx);
+  } else if (route === 'linimasa') {
+    const l = store.linimasa;
+    if (l.q) params.set('q', l.q);
+    if (l.event) params.set('ev', l.event);
+    if (l.pengadaan) params.set('peng', l.pengadaan);
+    if (l.instansi) params.set('inst', l.instansi);
+    if (l.status !== 'all') params.set('st', l.status);
+  }
+
+  const qs = params.toString();
+  return '#' + route + (qs ? '?' + qs : '');
+}
+
+let isApplyingHash = false;
+function syncHashFromState(push = false) {
+  if (isApplyingHash || typeof window === 'undefined' || !window.location) return;
+  const nextHash = buildHashString();
+  if (window.location.hash === nextHash) return;
+  if (push) {
+    window.location.hash = nextHash;
+  } else if (window.history && typeof window.history.replaceState === 'function') {
+    try {
+      window.history.replaceState(null, '', nextHash);
+    } catch {
+      window.location.hash = nextHash;
+    }
+  }
+}
+
+function applyHashToState(hashStr = (typeof window !== 'undefined' ? window.location.hash : '')) {
+  const VALID_ROUTES = ['jelajah', 'analitik', 'linimasa', 'bandingkan', 'favorit'];
+  const raw = (hashStr || '#jelajah').replace(/^#/, '');
+  const qIdx = raw.indexOf('?');
+  const routePart = (qIdx >= 0 ? raw.slice(0, qIdx) : raw).split('/')[0];
+  const queryPart = qIdx >= 0 ? raw.slice(qIdx + 1) : '';
+  const route = VALID_ROUTES.includes(routePart) ? routePart : 'jelajah';
+  const params = new URLSearchParams(queryPart);
+
+  isApplyingHash = true;
+  try {
+    store.route = route;
+    if (route === 'jelajah' && qIdx >= 0) {
+      const next = defaultFilters();
+      if (params.has('q')) next.q = params.get('q') || '';
+      if (params.has('ev')) next.event = params.get('ev') || '';
+      if (params.has('peng')) next.pengadaan = params.get('peng') || '';
+      if (params.has('jen')) next.jenis = params.get('jen') || '';
+      if (params.has('inst')) next.instansi = params.get('inst') || '';
+      if (params.has('prov')) next.prov = params.get('prov') || '';
+      if (params.has('kab')) next.kab = params.get('kab') || '';
+      if (params.has('gp')) next.gp = params.get('gp') || '';
+      if (params.has('jur')) {
+        next.jurusan = params.get('jur').split(',').map(Number).filter(n => Number.isInteger(n) && n >= 0);
+      }
+      if (params.get('nojur') === '1') next.includeNoJur = true;
+      if (params.has('usia')) next.usia = params.get('usia') || '';
+      if (params.has('gaji')) next.minGaji = params.get('gaji') || '';
+      if (params.has('maxgaji')) next.maxGaji = params.get('maxgaji') || '';
+      if (params.get('sal') === '1') next.onlyWithSalary = true;
+      if (['all', 'no', 'yes'].includes(params.get('str'))) next.strMode = params.get('str');
+      if (['all', 'no', 'yes'].includes(params.get('toefl'))) next.toeflMode = params.get('toefl');
+      if (params.get('upd') === '1') next.onlyLatestUpdate = true;
+      if (['all', 'full_cat', 'non_cat', 'mixed', 'unknown'].includes(params.get('met'))) next.metode = params.get('met');
+      if (['salary_desc', 'salary_asc', 'slots_desc', 'age_desc', 'name_asc'].includes(params.get('sort'))) {
+        next.sort = params.get('sort');
+      }
+      if (['cards', 'table', 'grouped'].includes(params.get('view'))) next.viewMode = params.get('view');
+      const pg = Number(params.get('page'));
+      if (Number.isInteger(pg) && pg >= 1) next.page = pg;
+      const ps = Number(params.get('ps'));
+      if ([30, 60, 100].includes(ps)) next.pageSize = ps;
+      store.filters = next;
+      store.drawerId = params.get('id') || null;
+    } else if (route === 'analitik' && qIdx >= 0) {
+      store.analitik.metric = params.get('metric') === 'formasi' ? 'formasi' : 'kebutuhan';
+      store.analitik.jurusanIdx = params.get('jur') || '';
+      store.drawerId = null;
+    } else if (route === 'linimasa' && qIdx >= 0) {
+      store.linimasa = {
+        q: params.get('q') || '',
+        event: params.get('ev') || '',
+        pengadaan: params.get('peng') || '',
+        instansi: params.get('inst') || '',
+        status: ['all', 'live', 'upcoming', 'done'].includes(params.get('st')) ? params.get('st') : 'all'
+      };
+      store.drawerId = null;
+    } else {
+      store.drawerId = params.get('id') || null;
+    }
+  } finally {
+    isApplyingHash = false;
+  }
+  return route;
+}
 
 function showToast(msg) {
   const container = document.getElementById('toast-container');
@@ -307,6 +767,57 @@ function showToast(msg) {
   }, 2400);
 }
 
+const FOCUSABLE_SEL = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const activeTrapStack = [];
+
+function activateFocusTrap(container) {
+  if (!container || typeof document === 'undefined') return;
+  const prevFocus = document.activeElement;
+  const onKeyDown = (e) => {
+    if (e.key !== 'Tab') return;
+    const focusables = [...container.querySelectorAll(FOCUSABLE_SEL)].filter(el => el.offsetParent !== null || el === document.activeElement);
+    if (!focusables.length) return;
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+  container.addEventListener('keydown', onKeyDown);
+  activeTrapStack.push({ container, prevFocus, onKeyDown });
+  setTimeout(() => {
+    const first = container.querySelector(FOCUSABLE_SEL);
+    if (first && !container.contains(document.activeElement)) first.focus();
+  }, 20);
+}
+
+function releaseFocusTrap(container) {
+  const idx = activeTrapStack.findIndex(x => x.container === container);
+  if (idx < 0) return;
+  const [entry] = activeTrapStack.splice(idx, 1);
+  entry.container.removeEventListener('keydown', entry.onKeyDown);
+  if (entry.prevFocus && typeof entry.prevFocus.focus === 'function' && entry.prevFocus.isConnected) {
+    entry.prevFocus.focus();
+  }
+}
+
+function bindActivate(root, selector, handler) {
+  root.querySelectorAll(selector).forEach(el => {
+    el.addEventListener('click', (e) => handler(el, e));
+    el.addEventListener('keydown', (e) => {
+      if (e.target !== el) return;
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        handler(el, e);
+      }
+    });
+  });
+}
+
 function loadDataScript(src, required = true) {
   return new Promise((resolve, reject) => {
     const s = document.createElement('script');
@@ -318,11 +829,187 @@ function loadDataScript(src, required = true) {
   });
 }
 
+async function loadOptionalMeta(fallback) {
+  if (window.__CASN_META__) return window.__CASN_META__;
+  if (typeof fetch === 'function' && /^https?:$/i.test(window.location?.protocol || '')) {
+    try {
+      const res = await fetch('./data/meta.json', { cache: 'no-cache' });
+      if (res.ok) return await res.json();
+    } catch {}
+  }
+  return fallback;
+}
+
+function getOfficialLinkFromTahapan(rek) {
+  if (!rek || !Array.isArray(rek.tahapan)) return null;
+  const preferred = ['Pendaftaran', 'Pengumuman Lowongan'];
+  for (const name of preferred) {
+    const st = rek.tahapan.find(s => s.nama === name);
+    const url = st ? normalizeExternalUrl(st.link) : null;
+    if (url) return url;
+  }
+  for (const st of rek.tahapan) {
+    const url = normalizeExternalUrl(st.link);
+    if (url) return url;
+  }
+  return null;
+}
+
+function resolveMetodeFromTahapan(rek) {
+  const sumber = getOfficialLinkFromTahapan(rek);
+  if (!rek || !Array.isArray(rek.tahapan)) {
+    return {
+      mode: 'unknown',
+      ...METODE_META.unknown,
+      catatan: 'Belum ada data tahapan seleksi; cek pengumuman resmi instansi.',
+      sumber,
+      sourceType: 'default'
+    };
+  }
+  const names = rek.tahapan.map(s => s.nama || '');
+  const hasCatSkb = names.some(n => /SKB\s*CAT|SKT\s*CAT|SKTT\s*CAT|Metode\s*CAT/i.test(n));
+  const hasNonCatSlot = names.some(n => /non\s*CAT|SKB\s*Tambahan/i.test(n));
+
+  if (hasCatSkb && !hasNonCatSlot) {
+    return {
+      mode: 'full_cat',
+      ...METODE_META.full_cat,
+      catatan: 'Terdeteksi dari jadwal SSCASN: hanya tahapan CAT BKN (tanpa slot SKB Tambahan Non-CAT).',
+      sumber,
+      sourceType: 'tahapan'
+    };
+  }
+  if (!hasCatSkb && hasNonCatSlot) {
+    return {
+      mode: 'non_cat',
+      ...METODE_META.non_cat,
+      catatan: 'Terdeteksi dari jadwal SSCASN: terdapat tahapan SKB Tambahan / SKT / SKTT Non-CAT.',
+      sumber,
+      sourceType: 'tahapan'
+    };
+  }
+  return {
+    mode: 'unknown',
+    ...METODE_META.unknown,
+    catatan: 'Jadwal BKN menyediakan slot SKB Tambahan generik; cek pengumuman resmi instansi untuk kepastian Full CAT / Non-CAT.',
+    sumber,
+    sourceType: 'default'
+  };
+}
+
+function normalizeMetodeMode(val) {
+  if (val == null || val === '') return null;
+  if (typeof val === 'string') {
+    const s = val.trim().toLowerCase().replace(/[\s-]+/g, '_');
+    if (['full_cat', 'fullcat', 'cat', 'cat_only', 'hanya_cat'].includes(s)) return 'full_cat';
+    if (['non_cat', 'noncat', 'skb_tambahan', 'skb_non_cat', 'ada_non_cat', 'tambahan'].includes(s)) return 'non_cat';
+    if (['mixed', 'campuran', 'sebagian'].includes(s)) return 'mixed';
+    if (['unknown', 'belum', 'cek'].includes(s)) return 'unknown';
+  }
+  return null;
+}
+
+function resolveMetodeFromApi({ row, rek, dict, instansiName }) {
+  const fallbackLink = getOfficialLinkFromTahapan(rek);
+  // 1. Dedicated API metode payload (if ever attached)
+  const apiInst = window.__CASN_METODE_API__?.instansi?.[instansiName];
+  // 2. Row-level fields from future /api/formasi schema
+  const rawRowMode = row
+    ? (normalizeMetodeMode(row.metode)
+      || (row.m != null && dict?.metode ? normalizeMetodeMode(dict.metode[row.m]) : null)
+      || (row.fullCat === true || row.isFullCat === true ? 'full_cat' : null)
+      || (row.nonCat === true || row.skbNonCat === true || row.hasNonCat === true ? 'non_cat' : null)
+      || (row.fullCat === false ? 'non_cat' : null))
+    : null;
+  // 3. Dict / instansi-level field from future /api/formasi schema
+  const dictInstRaw = row && dict?.instansiMetode ? dict.instansiMetode[row.i] : null;
+  const dictInstMode = typeof dictInstRaw === 'object' && dictInstRaw !== null
+    ? normalizeMetodeMode(dictInstRaw.mode || dictInstRaw.metode)
+    : normalizeMetodeMode(dictInstRaw);
+  // 4. Recruitment-level fields from future /api/tahapan schema
+  const rekMode = rek
+    ? (normalizeMetodeMode(rek.metode)
+      || (rek.fullCat === true || rek.isFullCat === true ? 'full_cat' : null)
+      || (rek.nonCat === true || rek.skbNonCat === true || rek.hasNonCat === true ? 'non_cat' : null)
+      || (rek.fullCat === false ? 'non_cat' : null))
+    : null;
+
+  const mode = normalizeMetodeMode(apiInst?.mode) || rawRowMode || dictInstMode || rekMode;
+  if (!mode || mode === 'unknown') return null;
+
+  const meta = METODE_META[mode] || METODE_META.unknown;
+  const sumber = normalizeExternalUrl(apiInst?.sumber || dictInstRaw?.sumber || rek?.sumber) || fallbackLink;
+  const catatan = apiInst?.catatan || dictInstRaw?.catatan || rek?.catatan || row?.metodeCatatan
+    || (mode === 'full_cat'
+      ? 'Terdeteksi otomatis dari API: Full CAT BKN.'
+      : (mode === 'non_cat'
+        ? 'Terdeteksi otomatis dari API: Terdapat tes tambahan Non-CAT.'
+        : 'Terdeteksi otomatis dari API: Sebagian jabatan memiliki tes Non-CAT.'));
+
+  return {
+    mode,
+    ...meta,
+    catatan,
+    sumber,
+    sourceType: 'api'
+  };
+}
+
+function resolveMetodeInfo({ row, instansiName, jabatanName, rek, dict }) {
+  const cfg = store.metodeConfig?.instansi?.[instansiName];
+  const apiResolved = resolveMetodeFromApi({ row, rek, dict: dict || store.dict, instansiName });
+  const fallback = resolveMetodeFromTahapan(rek);
+  const cfgSumber = cfg ? normalizeExternalUrl(cfg.sumber) : null;
+
+  if (cfg && ['full_cat', 'non_cat', 'mixed'].includes(cfg.mode)) {
+    let effMode = cfg.mode;
+    if (effMode === 'mixed' && Array.isArray(cfg.jabatanNonCat) && cfg.jabatanNonCat.length > 0 && jabatanName) {
+      const jabLower = jabatanName.toLowerCase();
+      const hitNonCat = cfg.jabatanNonCat.some(pat => pat && jabLower.includes(String(pat).toLowerCase()));
+      effMode = hitNonCat ? 'non_cat' : 'full_cat';
+    }
+    const meta = METODE_META[effMode] || METODE_META.unknown;
+    return {
+      mode: effMode,
+      ...meta,
+      catatan: cfg.catatan || (effMode === 'full_cat' ? 'Full CAT BKN (berdasarkan pengumuman instansi).' : 'Terdapat tes tambahan Non-CAT (berdasarkan pengumuman instansi).'),
+      sumber: cfgSumber || apiResolved?.sumber || fallback.sumber,
+      sourceType: 'curated'
+    };
+  }
+
+  if (apiResolved) {
+    return {
+      ...apiResolved,
+      sumber: cfgSumber || apiResolved.sumber
+    };
+  }
+
+  return {
+    ...fallback,
+    sumber: cfgSumber || fallback.sumber
+  };
+}
+
+function getRowMetode(r) {
+  if (!r) return { mode: 'unknown', ...METODE_META.unknown, catatan: '', sumber: null, sourceType: 'default' };
+  const instansiName = store.dict?.instansi?.[r.i] || '';
+  const jabatanName = store.dict?.jabatan?.[r.j] || '';
+  const rek = getRelatedTahapan(r);
+  return resolveMetodeInfo({ row: r, instansiName, jabatanName, rek, dict: store.dict });
+}
+
+function getRekMetode(rek) {
+  if (!rek) return { mode: 'unknown', ...METODE_META.unknown, catatan: '', sumber: null, sourceType: 'default' };
+  return resolveMetodeInfo({ row: null, instansiName: rek.instansi || '', jabatanName: '', rek, dict: store.dict });
+}
+
 async function loadAllData() {
   await Promise.all([
     window.__CASN_FORMASI__ ? Promise.resolve(true) : loadDataScript('./data/formasi.js', true),
     window.__CASN_TAHAPAN__ ? Promise.resolve(true) : loadDataScript('./data/tahapan.js', false),
-    window.__CASN_UPDATES__ ? Promise.resolve(true) : loadDataScript('./data/updates.js', false)
+    window.__CASN_UPDATES__ ? Promise.resolve(true) : loadDataScript('./data/updates.js', false),
+    window.__CASN_METODE__ ? Promise.resolve(true) : loadDataScript('./data/metode-seleksi.js', false)
   ]);
 
   const data = window.__CASN_FORMASI__;
@@ -332,19 +1019,100 @@ async function loadAllData() {
   store.dict = data.dict;
   store.lokasiInfo = data.lokasiInfo || [];
 
-  const gpSet = new Set();
+  store.tahapan = [];
+  store.tahapanByRekId = new Map();
+  if (window.__CASN_TAHAPAN__ && Array.isArray(window.__CASN_TAHAPAN__.rekrutmen)) {
+    store.tahapan = window.__CASN_TAHAPAN__.rekrutmen;
+    for (const rek of store.tahapan) {
+      if (rek.rekrutmenId) store.tahapanByRekId.set(rek.rekrutmenId, rek);
+    }
+  }
+  if (window.__CASN_UPDATES__) {
+    store.updates = window.__CASN_UPDATES__;
+  }
+  store.metodeConfig = window.__CASN_METODE__ || null;
+
+  const { instansi, jabatan, lokasi, pengadaan, jenis, events, persyaratan } = data.dict;
+
+  // Map latest changed update instansi indices
+  store.latestUpdatedInstansi = new Set();
+  store.latestUpdateMeta = null;
+  const latestChanged = (store.updates?.updates || []).find(
+    u => u && u.status === 'changed' && Array.isArray(u.instansiChanges) && u.instansiChanges.length
+  );
+  if (latestChanged) {
+    const names = [];
+    for (const ic of latestChanged.instansiChanges) {
+      if (ic.baru || (ic.formasi || 0) > 0 || (ic.rowsDelta || 0) > 0) {
+        const idx = instansi.indexOf(ic.instansi);
+        if (idx >= 0) store.latestUpdatedInstansi.add(idx);
+        names.push(ic.instansi);
+      }
+    }
+    if (store.latestUpdatedInstansi.size > 0) {
+      store.latestUpdateMeta = { at: latestChanged.at, instansiNames: names };
+    }
+  }
+
+  // Precompute TOEFL/Bahasa requirements & universal document categories
+  const toeflReqSet = new Set();
+  store.reqCategoryByIdx = (persyaratan || []).map((text, idx) => {
+    const clean = stripHtmlTags(text);
+    if (TOEFL_REQ_REGEX.test(clean)) toeflReqSet.add(idx);
+    return getReqDocCategory(clean);
+  });
+
+  const gpTokenSet = new Set();
+  const kabBuckets = new Map();
   let totalKeb = 0;
 
-  const { instansi, jabatan, lokasi, pengadaan, jenis, events } = data.dict;
+  // Derive clean Kabupaten/Kota labels from lokasiInfo + dict.lokasi
+  for (let i = 0; i < store.lokasiInfo.length; i++) {
+    const lInfo = store.lokasiInfo[i];
+    if (!lInfo || typeof lInfo.kab !== 'number' || lInfo.kab < 0) continue;
+    const kId = lInfo.kab;
+    if (!kabBuckets.has(kId)) {
+      kabBuckets.set(kId, { id: kId, prov: typeof lInfo.prov === 'number' ? lInfo.prov : -1, names: [] });
+    }
+    if (lokasi[i]) kabBuckets.get(kId).names.push(lokasi[i]);
+  }
 
+  store.kabMap = new Map();
+  for (const [kId, bucket] of kabBuckets.entries()) {
+    store.kabMap.set(kId, {
+      id: kId,
+      prov: bucket.prov,
+      name: deriveKabLabel(bucket.names)
+    });
+  }
+  store.kabList = [...store.kabMap.values()].sort((a, b) => a.name.localeCompare(b.name, 'id'));
+
+  store.rowMap = new Map();
+  store.rowsByGroup = new Map();
   store.rows = data.rows.map((r) => {
     totalKeb += r.n || 0;
-    if (r.gp) gpSet.add(r.gp);
+    const gpTokens = r.gp ? r.gp.split('|').map(s => s.trim()).filter(Boolean) : [];
+    for (const tok of gpTokens) gpTokenSet.add(tok);
+
     const lInfo = store.lokasiInfo[r.l];
-    const prov = lInfo && typeof lInfo.prov === 'number' && lInfo.prov >= 0 ? lInfo.prov : -1;
-    const provName = prov >= 0 ? PROVINCES[prov] : '';
+    const prov = lInfo && typeof lInfo.prov === 'number' && lInfo.prov >= 0 && lInfo.prov < PROVINCES.length ? lInfo.prov : -1;
+    const kab = lInfo && typeof lInfo.kab === 'number' && lInfo.kab >= 0 ? lInfo.kab : -1;
+    const provName = prov >= 0 ? PROVINCES[prov] : 'Pusat Nasional';
+    const kabName = kab >= 0 ? (store.kabMap.get(kab)?.name || '') : '';
     const gMin = r.g ? (r.g[0] || 0) : 0;
     const gMax = r.g ? (r.g[1] || r.g[0] || 0) : 0;
+    const hasToefl = Array.isArray(r.req) && r.req.some(([reqIdx]) => toeflReqSet.has(reqIdx));
+    const rek = (r.r && store.tahapanByRekId.get(r.r))
+      || store.tahapan.find(t => t.instansi === instansi[r.i] && t.pengadaan === pengadaan[r.p])
+      || store.tahapan.find(t => t.instansi === instansi[r.i])
+      || null;
+    const metInfo = resolveMetodeInfo({
+      row: r,
+      instansiName: instansi[r.i] || '',
+      jabatanName: jabatan[r.j] || '',
+      rek,
+      dict: data.dict
+    });
 
     // Precompute lowercase searchable string for instant client filtering
     const searchStr = [
@@ -352,100 +1120,128 @@ async function loadAllData() {
       instansi[r.i] || '',
       lokasi[r.l] || '',
       provName,
+      kabName,
       pengadaan[r.p] || '',
       jenis[r.jf] || '',
       r.gp || '',
-      events[r.e]?.nama || ''
+      events[r.e]?.nama || '',
+      metInfo.label
     ].join(' ').toLowerCase();
 
     const enriched = {
       ...r,
       _prov: prov,
+      _kab: kab,
+      _gpTokens: gpTokens,
       _gMin: gMin,
       _gMax: gMax,
+      _hasToefl: hasToefl,
+      _metode: metInfo.mode,
       _search: searchStr
     };
     store.rowMap.set(r.id, enriched);
+    const gk = `${r.i}:${r.j}`;
+    if (!store.rowsByGroup.has(gk)) store.rowsByGroup.set(gk, []);
+    store.rowsByGroup.get(gk).push(enriched);
     return enriched;
   });
 
   store.totalKebutuhan = totalKeb;
-  store.jenjangList = [...gpSet].sort((a, b) => a.localeCompare(b, 'id'));
+  store.jenjangList = sortJenjangTokens(gpTokenSet);
 
-  if (window.__CASN_TAHAPAN__ && Array.isArray(window.__CASN_TAHAPAN__.rekrutmen)) {
-    store.tahapan = window.__CASN_TAHAPAN__.rekrutmen;
-  }
-  if (window.__CASN_UPDATES__) {
-    store.updates = window.__CASN_UPDATES__;
-  }
+  store.meta = await loadOptionalMeta({
+    fetchedAt: data.fetchedAt,
+    rows: store.rows.length,
+    kebutuhan: totalKeb,
+    instansi: instansi.length,
+    tahapanFetchedAt: window.__CASN_TAHAPAN__?.fetchedAt || null
+  });
 
   store.loaded = true;
 }
 
-function getFilteredRows() {
-  const f = store.filters;
-  const p = store.profile;
-  const dict = store.dict;
-
-  // Combine explicit filters with active profile
-  const effJur = new Set(f.jurusan || []);
-  if (p.active && Array.isArray(p.jurusan)) {
-    for (const j of p.jurusan) effJur.add(j);
+function rowMatchesBaseFilters(r, f, effUsia, effMinGaji, effMaxGaji, tokens, dict) {
+  if (f.event !== '' && r.e !== Number(f.event)) return false;
+  if (f.pengadaan !== '' && r.p !== Number(f.pengadaan)) return false;
+  if (f.jenis !== '' && r.jf !== Number(f.jenis)) return false;
+  if (f.instansi !== '' && r.i !== Number(f.instansi)) return false;
+  if (f.prov !== '') {
+    if (f.prov === '-1') {
+      if (r._prov !== -1) return false;
+    } else if (r._prov !== Number(f.prov)) {
+      return false;
+    }
   }
-  const effUsia = f.usia !== '' ? Number(f.usia) : (p.active && p.usia !== '' ? Number(p.usia) : null);
-  const effMinGaji = f.minGaji !== '' ? Number(f.minGaji) : (p.active && p.minGaji !== '' ? Number(p.minGaji) : null);
+  if (f.kab !== '' && r._kab !== Number(f.kab)) return false;
+  if (f.gp !== '' && !r._gpTokens.includes(f.gp) && r.gp !== f.gp) return false;
+  if (f.strMode === 'no' && r.str) return false;
+  if (f.strMode === 'yes' && !r.str) return false;
+  if (f.toeflMode === 'no' && r._hasToefl) return false;
+  if (f.toeflMode === 'yes' && !r._hasToefl) return false;
+  if (f.onlyLatestUpdate && !store.latestUpdatedInstansi.has(r.i)) return false;
+  if (f.metode && f.metode !== 'all' && r._metode !== f.metode) return false;
+  if (f.onlyWithSalary && !r.g) return false;
+
+  if (effMinGaji != null && !Number.isNaN(effMinGaji) && effMinGaji > 0) {
+    if (!r.g || r._gMax < effMinGaji) return false;
+  }
+  if (effMaxGaji != null && !Number.isNaN(effMaxGaji) && effMaxGaji > 0) {
+    if (!r.g || r._gMax > effMaxGaji) return false;
+  }
+
+  if (effUsia != null && !Number.isNaN(effUsia) && effUsia > 0) {
+    if (r.u && (effUsia < r.u[0] || effUsia > r.u[1])) return false;
+  }
+
+  if (tokens.length > 0) {
+    for (let t = 0; t < tokens.length; t++) {
+      const tok = tokens[t];
+      if (r._search.includes(tok)) continue;
+      let jurHit = false;
+      if (r.jur && r.jur.length > 0) {
+        for (let k = 0; k < r.jur.length; k++) {
+          if (dict.jurusan[r.jur[k]].toLowerCase().includes(tok)) {
+            jurHit = true;
+            break;
+          }
+        }
+      }
+      if (!jurHit) return false;
+    }
+  }
+
+  return true;
+}
+
+function getFilteredRowsWithMeta() {
+  const f = store.filters;
+  const dict = store.dict;
+  const { effJur, effUsia, effMinGaji, effMaxGaji } = getEffectiveFilters();
 
   const tokens = f.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const hasJurFilter = effJur.size > 0;
 
   const out = [];
+  let hiddenNoJurCount = 0;
+
   for (let idx = 0; idx < store.rows.length; idx++) {
     const r = store.rows[idx];
-    if (f.event !== '' && r.e !== Number(f.event)) continue;
-    if (f.pengadaan !== '' && r.p !== Number(f.pengadaan)) continue;
-    if (f.jenis !== '' && r.jf !== Number(f.jenis)) continue;
-    if (f.instansi !== '' && r.i !== Number(f.instansi)) continue;
-    if (f.prov !== '' && r._prov !== Number(f.prov)) continue;
-    if (f.gp !== '' && r.gp !== f.gp) continue;
-    if (f.strMode === 'no' && r.str) continue;
-    if (f.strMode === 'yes' && !r.str) continue;
-    if (f.onlyWithSalary && !r.g) continue;
-
-    if (effMinGaji != null && !Number.isNaN(effMinGaji) && effMinGaji > 0) {
-      if (!r.g || r._gMax < effMinGaji) continue;
-    }
-
-    if (effUsia != null && !Number.isNaN(effUsia) && effUsia > 0) {
-      if (r.u && (effUsia < r.u[0] || effUsia > r.u[1])) continue;
-    }
+    if (!rowMatchesBaseFilters(r, f, effUsia, effMinGaji, effMaxGaji, tokens, dict)) continue;
 
     if (hasJurFilter) {
-      if (!r.jur || r.jur.length === 0) continue;
+      if (!r.jur || r.jur.length === 0) {
+        if (f.includeNoJur) {
+          out.push(r);
+        } else {
+          hiddenNoJurCount++;
+        }
+        continue;
+      }
       let hit = false;
       for (let k = 0; k < r.jur.length; k++) {
         if (effJur.has(r.jur[k])) { hit = true; break; }
       }
       if (!hit) continue;
-    }
-
-    if (tokens.length > 0) {
-      let match = true;
-      for (let t = 0; t < tokens.length; t++) {
-        const tok = tokens[t];
-        if (r._search.includes(tok)) continue;
-        // Fallback: check jurusan names if query didn't match basic fields
-        let jurHit = false;
-        if (r.jur && r.jur.length > 0) {
-          for (let k = 0; k < r.jur.length; k++) {
-            if (dict.jurusan[r.jur[k]].toLowerCase().includes(tok)) {
-              jurHit = true;
-              break;
-            }
-          }
-        }
-        if (!jurHit) { match = false; break; }
-      }
-      if (!match) continue;
     }
 
     out.push(r);
@@ -476,8 +1272,123 @@ function getFilteredRows() {
       break;
   }
 
-  return out;
+  return { rows: out, hiddenNoJurCount };
 }
 
-  Object.assign(window.CASNHub, { PROVINCES, getInstansiBadge, renderInstansiLogo, escapeHtml, fmtNum, fmtRp, fmtRpShort, fmtSalaryRange, fmtSalaryFull, fmtDateTimeID, fmtDateID, defaultFilters, store, showToast, loadAllData, getFilteredRows });
+function getFilteredRows() {
+  return getFilteredRowsWithMeta().rows;
+}
+
+function getGroupedRows(rows, sortMode = store.filters.sort) {
+  const map = new Map();
+  for (let idx = 0; idx < rows.length; idx++) {
+    const r = rows[idx];
+    const key = `${r.i}:${r.j}`;
+    let grp = map.get(key);
+    if (!grp) {
+      grp = {
+        key,
+        i: r.i,
+        j: r.j,
+        rows: [],
+        totalSlots: 0,
+        provSet: new Set(),
+        pengSet: new Set(),
+        jenisSet: new Set(),
+        gpSet: new Set(),
+        gMin: 0,
+        gMax: 0,
+        uMin: Infinity,
+        uMax: 0,
+        hasStr: false,
+        hasToefl: false,
+        sampleRow: r
+      };
+      map.set(key, grp);
+    }
+    grp.rows.push(r);
+    grp.totalSlots += r.n || 0;
+    grp.provSet.add(r._prov);
+    grp.pengSet.add(r.p);
+    grp.jenisSet.add(r.jf);
+    for (const gpTok of r._gpTokens) grp.gpSet.add(gpTok);
+    if (r._gMin > 0 && (grp.gMin === 0 || r._gMin < grp.gMin)) grp.gMin = r._gMin;
+    if (r._gMax > grp.gMax) grp.gMax = r._gMax;
+    if (r.u) {
+      if (r.u[0] < grp.uMin) grp.uMin = r.u[0];
+      if (r.u[1] > grp.uMax) grp.uMax = r.u[1];
+    }
+    if (r.str) grp.hasStr = true;
+    if (r._hasToefl) grp.hasToefl = true;
+    if ((r.n || 0) > (grp.sampleRow.n || 0)) grp.sampleRow = r;
+  }
+
+  const groups = [...map.values()];
+  const jab = store.dict?.jabatan || [];
+  switch (sortMode) {
+    case 'salary_desc':
+      groups.sort((a, b) => (b.gMax - a.gMax) || (b.totalSlots - a.totalSlots));
+      break;
+    case 'salary_asc':
+      groups.sort((a, b) => {
+        if (!a.gMin && !b.gMin) return b.totalSlots - a.totalSlots;
+        if (!a.gMin) return 1;
+        if (!b.gMin) return -1;
+        return a.gMin - b.gMin;
+      });
+      break;
+    case 'slots_desc':
+      groups.sort((a, b) => (b.totalSlots - a.totalSlots) || (b.gMax - a.gMax));
+      break;
+    case 'age_desc':
+      groups.sort((a, b) => (b.uMax - a.uMax) || (b.totalSlots - a.totalSlots));
+      break;
+    case 'name_asc':
+      groups.sort((a, b) => (jab[a.j] || '').localeCompare(jab[b.j] || '', 'id'));
+      break;
+  }
+  return groups;
+}
+
+  Object.assign(window.CASNHub, {
+    PROVINCES,
+    JENJANG_ORDER,
+    INSTANSI_SHORT,
+    DOC_CATEGORIES,
+    stripHtmlTags,
+    getReqDocCategory,
+    getInstansiBadge,
+    renderInstansiLogo,
+    escapeHtml,
+    sanitizeCsvCell,
+    normalizeExternalUrl,
+    normalizeMetodeMode,
+    METODE_META,
+    getRowMetode,
+    getRekMetode,
+    fmtNum,
+    fmtRp,
+    fmtRpShort,
+    fmtSalaryRange,
+    fmtSalaryFull,
+    fmtDateTimeID,
+    fmtDateID,
+    parseDT,
+    getStageStatus,
+    defaultFilters,
+    store,
+    getRelatedTahapan,
+    getEffectiveFilters,
+    buildHashString,
+    syncHashFromState,
+    applyHashToState,
+    showToast,
+    activateFocusTrap,
+    releaseFocusTrap,
+    bindActivate,
+    loadAllData,
+    getFilteredRows,
+    getFilteredRowsWithMeta,
+    getGroupedRows
+  });
 })();

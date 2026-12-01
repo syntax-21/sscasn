@@ -1,0 +1,535 @@
+// tests/run-tests.mjs — Automated unit & integration tests for CASNHub 2026
+// Run: npm test
+
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { dirname, resolve } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
+import { mergeMetodeStubs, resolveLogoInfo } from '../scripts/sync-data.mjs';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const rootDir = resolve(__dirname, '..');
+
+function createMockEnvironment() {
+  const storage = new Map();
+  const byId = new Map();
+
+  const makeEl = (id = '') => {
+    let html = '';
+    const el = {
+      id,
+      hidden: false,
+      textContent: '',
+      value: '',
+      checked: false,
+      disabled: false,
+      isConnected: true,
+      dataset: {},
+      style: {},
+      classList: { toggle() {}, add() {}, remove() {} },
+      setAttribute() {},
+      removeAttribute() {},
+      addEventListener() {},
+      removeEventListener() {},
+      get innerHTML() { return html; },
+      set innerHTML(val) {
+        html = String(val || '');
+        const matches = html.matchAll(/id="([^"]+)"/g);
+        for (const m of matches) {
+          if (!byId.has(m[1])) makeEl(m[1]);
+        }
+      },
+      querySelector(sel) {
+        if (sel.startsWith('#')) {
+          const targetId = sel.slice(1);
+          if (html && html.includes(`id="${targetId}"`)) return byId.get(targetId) || makeEl(targetId);
+          return null;
+        }
+        return null;
+      },
+      querySelectorAll() { return []; },
+      appendChild() {},
+      remove() {},
+      focus() {},
+      click() {},
+      setSelectionRange() {}
+    };
+    if (id) byId.set(id, el);
+    return el;
+  };
+
+  for (const rootId of [
+    'view-jelajah', 'view-analitik', 'view-linimasa', 'view-bandingkan', 'view-favorit',
+    'detail-drawer', 'detail-backdrop', 'profile-modal', 'profile-backdrop',
+    'docs-modal', 'docs-backdrop',
+    'compare-dock', 'toast-container', 'global-loading'
+  ]) {
+    makeEl(rootId);
+  }
+
+  const document = {
+    activeElement: null,
+    body: { style: {} },
+    head: { appendChild() {} },
+    documentElement: { dataset: {} },
+    getElementById(id) { return byId.get(id) || makeEl(id); },
+    querySelector(sel) { return sel.startsWith('#') ? (byId.get(sel.slice(1)) || null) : null; },
+    querySelectorAll() { return []; },
+    createElement() { return makeEl(); },
+    addEventListener() {}
+  };
+
+  const window = {
+    location: { hash: '#jelajah', protocol: 'file:', href: 'file:///index.html', origin: 'null', pathname: '/index.html' },
+    history: { replaceState() {} },
+    addEventListener() {},
+    scrollTo() {},
+    matchMedia() { return { matches: false }; },
+    confirm() { return true; }
+  };
+
+  const localStorage = {
+    getItem: (k) => (storage.has(k) ? storage.get(k) : null),
+    setItem: (k, v) => storage.set(k, String(v)),
+    removeItem: (k) => storage.delete(k)
+  };
+
+  const context = {
+    window,
+    document,
+    localStorage,
+    URL,
+    URLSearchParams,
+    Intl,
+    Map,
+    Set,
+    Date,
+    Number,
+    String,
+    Array,
+    Object,
+    JSON,
+    Math,
+    Blob: class Blob { constructor(parts) { this.parts = parts; } },
+    setTimeout,
+    clearTimeout,
+    console
+  };
+  window.window = window;
+  window.document = document;
+  window.localStorage = localStorage;
+  return { context, window, document, storage };
+}
+
+async function loadScripts(context, relPaths) {
+  for (const rel of relPaths) {
+    const code = await readFile(resolve(rootDir, rel), 'utf8');
+    vm.runInNewContext(code, context, { filename: rel });
+  }
+}
+
+const { context, window, document } = createMockEnvironment();
+await loadScripts(context, [
+  'data/formasi.js',
+  'data/tahapan.js',
+  'data/updates.js',
+  'data/metode-seleksi.js',
+  'js/state.js',
+  'js/drawer.js',
+  'js/explorer.js',
+  'js/analitik.js',
+  'js/linimasa.js',
+  'js/compare.js'
+]);
+
+const hub = window.CASNHub;
+await hub.loadAllData();
+
+let passed = 0;
+let failed = 0;
+async function test(name, fn) {
+  try {
+    await fn();
+    passed++;
+    console.log(`PASS  ${name}`);
+  } catch (err) {
+    failed++;
+    console.error(`FAIL  ${name}`);
+    console.error(err);
+    process.exitCode = 1;
+  }
+}
+
+await test('loadAllData memuat seluruh data & kamus secara dinamis sesuai payload', () => {
+  const raw = window.__CASN_FORMASI__;
+  assert.equal(hub.store.loaded, true);
+  assert.equal(hub.store.rows.length, raw.rows.length);
+  assert.ok(hub.store.rows.length > 0);
+  const expectedKeb = raw.rows.reduce((acc, r) => acc + (r.n || 0), 0);
+  assert.equal(hub.store.totalKebutuhan, expectedKeb);
+  assert.equal(hub.store.dict.instansi.length, raw.dict.instansi.length);
+  assert.ok(hub.store.kabMap.size > 0, 'kabMap harus terderivasi dari lokasiInfo');
+  assert.ok(hub.store.jenjangList.includes('S-1/Sarjana'));
+  assert.equal(hub.store.jenjangList.some(x => x.includes('|')), false, 'jenjangList harus sudah dipecah per token');
+});
+
+await test('getInstansiBadge selalu menghasilkan singkatan & warna valid termasuk untuk instansi baru', () => {
+  for (let i = 0; i < hub.store.dict.instansi.length; i++) {
+    const inst = hub.store.dict.instansi[i];
+    const b = hub.getInstansiBadge(i, inst);
+    assert.ok(b.abbr && b.abbr.length >= 2, `Badge instansi ${inst} harus valid`);
+    assert.ok(b.color.startsWith('#'));
+  }
+  const futureBadge = hub.getInstansiBadge(99, 'Kementerian Contoh Nusantara Baru');
+  assert.equal(futureBadge.abbr, 'KCN');
+  assert.ok(futureBadge.color.startsWith('#'));
+});
+
+await test('fmtDateTimeID selalu memakai zona waktu WIB (Asia/Jakarta)', () => {
+  const out = hub.fmtDateTimeID('2026-11-30T13:00:02.248Z');
+  assert.ok(out.includes('20.00 WIB') || out.includes('20:00 WIB'), `Harusnya 20.00 WIB, dapat: ${out}`);
+});
+
+await test('filter jenjang pendidikan mencocokkan formasi gabungan (multi-jenjang)', () => {
+  hub.store.resetFilters();
+  hub.store.filters.gp = 'S-1/Sarjana';
+  const rows = hub.getFilteredRows();
+  const hasCombined = rows.some(r => r.gp && r.gp.includes('|'));
+  assert.ok(rows.length > 0);
+  assert.ok(hasCombined, 'Memilih S-1/Sarjana juga harus mencocokkan Diploma IV | S-1/Sarjana');
+});
+
+await test('filter provinsi -1 memfilter formasi Pusat / Nasional / Belum Terpetakan', () => {
+  hub.store.resetFilters();
+  hub.store.filters.prov = '-1';
+  const rows = hub.getFilteredRows();
+  assert.ok(rows.length > 0);
+  assert.ok(rows.every(r => r._prov === -1));
+});
+
+await test('filter maxGaji & minGaji bekerja sesuai rentang gaji', () => {
+  hub.store.resetFilters();
+  hub.store.filters.minGaji = '5000000';
+  hub.store.filters.maxGaji = '7000000';
+  const rows = hub.getFilteredRows();
+  assert.ok(rows.length > 0);
+  assert.ok(rows.every(r => r.g && r._gMax >= 5_000_000 && r._gMax <= 7_000_000));
+});
+
+await test('filter jurusan menghitung hiddenNoJurCount & mendukung includeNoJur', () => {
+  hub.store.resetFilters();
+  hub.store.filters.jurusan = [0];
+  const strictRes = hub.getFilteredRowsWithMeta();
+  assert.ok(strictRes.hiddenNoJurCount > 0, 'Harus mendeteksi formasi tanpa rincian jurusan yang tersembunyi');
+
+  hub.store.filters.includeNoJur = true;
+  const relaxedRes = hub.getFilteredRowsWithMeta();
+  assert.equal(relaxedRes.hiddenNoJurCount, 0);
+  assert.equal(relaxedRes.rows.length, strictRes.rows.length + strictRes.hiddenNoJurCount);
+});
+
+await test('URL hash state round-trip (buildHashString <-> applyHashToState)', () => {
+  hub.store.resetFilters();
+  hub.store.route = 'jelajah';
+  hub.store.filters.q = 'analis';
+  hub.store.filters.prov = '-1';
+  hub.store.filters.jurusan = [1, 5];
+  hub.store.filters.includeNoJur = true;
+  hub.store.filters.maxGaji = '10000000';
+  hub.store.filters.metode = 'full_cat';
+  hub.store.drawerId = hub.store.rows[0].id;
+
+  const hash = hub.buildHashString();
+  assert.ok(hash.startsWith('#jelajah?'));
+  assert.ok(hash.includes('q=analis'));
+  assert.ok(hash.includes('met=full_cat'));
+  assert.ok(hash.includes('id=' + hub.store.rows[0].id));
+
+  hub.store.resetFilters();
+  hub.store.drawerId = null;
+  hub.applyHashToState(hash);
+  assert.equal(hub.store.filters.q, 'analis');
+  assert.equal(hub.store.filters.prov, '-1');
+  assert.deepEqual([...hub.store.filters.jurusan], [1, 5]);
+  assert.equal(hub.store.filters.includeNoJur, true);
+  assert.equal(hub.store.filters.maxGaji, '10000000');
+  assert.equal(hub.store.filters.metode, 'full_cat');
+  assert.equal(hub.store.drawerId, hub.store.rows[0].id);
+});
+
+await test('normalizeExternalUrl menormalkan link domain tanpa protokol dan menolak placeholder "-"', () => {
+  assert.equal(hub.normalizeExternalUrl('-'), null);
+  assert.equal(hub.normalizeExternalUrl('   '), null);
+  assert.equal(hub.normalizeExternalUrl('javascript:alert(1)'), null);
+  assert.equal(hub.normalizeExternalUrl('casn.kehutanan.go.id'), 'https://casn.kehutanan.go.id/');
+  assert.equal(hub.normalizeExternalUrl(' https://kop.go.id/pengumuman-cpns2026 '), 'https://kop.go.id/pengumuman-cpns2026');
+});
+
+await test('metode seleksi otomatis mendeteksi Full CAT / Non-CAT dari tahapan dan mendukung override kurasi', async () => {
+  hub.store.resetFilters();
+  hub.store.filters.metode = 'full_cat';
+  const fullCatRows = hub.getFilteredRows();
+  assert.ok(fullCatRows.length > 0, 'Seleksi Sekolah Rakyat tanpa slot SKB Non-CAT harus terdeteksi full_cat');
+  assert.ok(fullCatRows.every(r => r._metode === 'full_cat'));
+
+  hub.store.resetFilters();
+  hub.store.filters.metode = 'non_cat';
+  const nonCatRows = hub.getFilteredRows();
+  assert.ok(nonCatRows.length > 0, 'Seleksi Guru Agama Sekolah Rakyat dengan SKT Non-CAT harus terdeteksi non_cat');
+  assert.ok(nonCatRows.every(r => r._metode === 'non_cat'));
+
+  // Simulasikan kurasi instansi mixed dengan jabatanNonCat
+  const prevCfg = window.__CASN_METODE__;
+  window.__CASN_METODE__ = {
+    instansi: {
+      'Kementerian Keuangan': {
+        mode: 'full_cat',
+        catatan: 'Full CAT contoh test',
+        sumber: 'https://rekrutmen.kemenkeu.go.id'
+      },
+      'Kementerian Hukum': {
+        mode: 'mixed',
+        jabatanNonCat: ['Penjaga Tahanan'],
+        catatan: 'Sebagian jabatan kesamaptaan'
+      }
+    }
+  };
+  await hub.loadAllData();
+  const kemenkeuRow = hub.store.rows.find(r => hub.store.dict.instansi[r.i] === 'Kementerian Keuangan');
+  assert.equal(kemenkeuRow._metode, 'full_cat');
+  assert.equal(hub.getRowMetode(kemenkeuRow).catatan, 'Full CAT contoh test');
+
+  const kemenkumRows = hub.store.rows.filter(r => hub.store.dict.instansi[r.i] === 'Kementerian Hukum');
+  assert.ok(kemenkumRows.length > 0);
+  const nonCatKemenkum = kemenkumRows.find(r => hub.store.dict.jabatan[r.j].toLowerCase().includes('penjaga tahanan'));
+  if (nonCatKemenkum) assert.equal(nonCatKemenkum._metode, 'non_cat');
+
+  window.__CASN_METODE__ = prevCfg;
+  await hub.loadAllData();
+});
+
+await test('field API masa depan (row/dict/rek) terdeteksi otomatis tanpa menimpa kurasi manual', async () => {
+  const prevCfg = window.__CASN_METODE__;
+  const rawFormasi = window.__CASN_FORMASI__;
+  const cpnsIdx = rawFormasi.rows.findIndex(r => rawFormasi.dict.pengadaan[r.p] === 'CPNS');
+  assert.ok(cpnsIdx >= 0);
+  const targetRow = rawFormasi.rows[cpnsIdx];
+  const instName = rawFormasi.dict.instansi[targetRow.i];
+
+  // Simulasikan mode unknown di kurasi, lalu API mengirim fullCat: true pada row
+  window.__CASN_METODE__ = { instansi: { [instName]: { mode: 'unknown', catatan: '', sumber: '' } } };
+  targetRow.fullCat = true;
+  await hub.loadAllData();
+  const loadedRow = hub.store.rowMap.get(targetRow.id);
+  assert.equal(loadedRow._metode, 'full_cat');
+  assert.equal(hub.getRowMetode(loadedRow).sourceType, 'api');
+
+  // Kurasi manual non_cat harus tetap menang atas field API
+  window.__CASN_METODE__ = { instansi: { [instName]: { mode: 'non_cat', catatan: 'Override manual' } } };
+  await hub.loadAllData();
+  assert.equal(hub.store.rowMap.get(targetRow.id)._metode, 'non_cat');
+  assert.equal(hub.getRowMetode(hub.store.rowMap.get(targetRow.id)).sourceType, 'curated');
+
+  delete targetRow.fullCat;
+  window.__CASN_METODE__ = prevCfg;
+  await hub.loadAllData();
+});
+
+await test('mergeMetodeStubs menambah instansi baru tanpa menimpa kurasi manual yang ada', () => {
+  const existing = {
+    updatedAt: null,
+    instansi: {
+      'Badan Pusat Statistik': { mode: 'full_cat', catatan: 'Sudah dikurasi', sumber: 'https://casn.bps.go.id/' }
+    }
+  };
+  const fakeFormasi = { dict: { instansi: ['Badan Pusat Statistik', 'Kementerian Baru'] } };
+  const fakeTahapan = {
+    rekrutmen: [
+      { instansi: 'Kementerian Baru', tahapan: [{ nama: 'Pendaftaran', link: 'casn.baru.go.id' }] }
+    ]
+  };
+  const { merged, changed } = mergeMetodeStubs(existing, fakeFormasi, fakeTahapan);
+  assert.equal(changed, true);
+  assert.equal(merged.instansi['Badan Pusat Statistik'].mode, 'full_cat');
+  assert.equal(merged.instansi['Badan Pusat Statistik'].catatan, 'Sudah dikurasi');
+  assert.equal(merged.instansi['Kementerian Baru'].mode, 'unknown');
+  assert.equal(merged.instansi['Kementerian Baru'].sumber, 'https://casn.baru.go.id');
+
+  const relLogo = resolveLogoInfo('/assets/logo/casn_phtc_2026/logo_baru.webp?v=2');
+  assert.equal(relLogo.fname, 'logo_baru.webp');
+  assert.equal(relLogo.url, 'https://sscasn.januy.co.id/assets/logo/casn_phtc_2026/logo_baru.webp?v=2');
+
+  const absLogo = resolveLogoInfo('https://cdn.example.com/img/kemenbaru.webp#x');
+  assert.equal(absLogo.fname, 'kemenbaru.webp');
+  assert.equal(absLogo.url, 'https://cdn.example.com/img/kemenbaru.webp#x');
+});
+
+await test('analitik.js merender riwayat gagal & instansi baru tanpa undefined atau (0)', () => {
+  const htmlReal = hub.renderUpdateHistory(hub.store.updates);
+  assert.ok(!htmlReal.includes('undefined'), 'Riwayat pembaruan tidak boleh memuat "undefined"');
+  const htmlSample = hub.renderUpdateHistory({
+    total: 2,
+    updates: [
+      { at: '2026-11-30T14:00:20.968Z', status: 'failed' },
+      {
+        at: '2026-11-30T13:00:02.248Z',
+        status: 'changed',
+        rows: 12088,
+        kebutuhan: 124910,
+        instansi: 20,
+        rowsDelta: 206,
+        kebutuhanDelta: 10629,
+        instansiChanges: [{ instansi: 'Instansi Baru', formasi: 206, kebutuhan: 10629, baru: true }]
+      }
+    ]
+  });
+  assert.ok(!htmlSample.includes('undefined'));
+  assert.ok(htmlSample.includes('Gagal'), 'Entri status failed harus menampilkan label Gagal');
+  assert.ok(htmlSample.includes('Baru +206'), 'Instansi baru harus menampilkan Baru +206, bukan (0)');
+});
+
+await test('analitik summary menghitung weighted avg, median, dan topProv', () => {
+  const summary = hub.computeAnalitikSummary(hub.store.rows, 'kebutuhan', true);
+  assert.ok(summary.avgMaxSalary > 0);
+  assert.ok(summary.medianMaxSalary > 0);
+  assert.ok(summary.topProv.length > 0);
+  const bucketSum = summary.salaryBuckets.reduce((a, b) => a + b.val, 0);
+  const slotWithSal = hub.store.rows.filter(r => r._gMax > 0).reduce((a, r) => a + r.n, 0);
+  assert.equal(bucketSum, slotWithSal);
+});
+
+await test('linimasa buildICS membuat UID deterministik, escape valid, dan VALARM', () => {
+  const ev = [{
+    rekrutmenId: 'rek-123',
+    instansi: 'Kementerian Keuangan, RI',
+    event: 'CASN 2026',
+    pengadaan: 'CPNS',
+    nama: 'Pendaftaran; Tahap 1',
+    mulai: '2026-09-01 00:00:00',
+    akhir: '2026-09-10 23:59:00',
+    link: 'https://example.com/pengumuman'
+  }];
+  const ics1 = hub.buildICS(ev);
+  const ics2 = hub.buildICS(ev);
+  assert.equal(ics1, ics2, 'UID ICS harus deterministik');
+  assert.ok(ics1.includes('BEGIN:VALARM'));
+  assert.ok(ics1.includes('Kementerian Keuangan\\, RI'));
+  assert.ok(ics1.includes('Pendaftaran\\; Tahap 1'));
+});
+
+await test('CSV export aman terhadap formula injection & JSON backup round-trip valid', () => {
+  hub.store.resetFilters();
+  const sample = hub.store.rows[0];
+  hub.store.favorites = new Set([sample.id]);
+  hub.store.setNote(sample.id, '=CMD("calc")');
+  hub.store.toggleChecklist(sample.id, 0);
+
+  const csv = hub.buildFavCSV([sample], hub.store.dict);
+  assert.ok(csv.includes(`"'=CMD(""calc"")"`), 'Formula injection harus dinetralkan dengan prefix apostrof');
+  assert.ok(csv.includes('"Seleksi","Pengadaan","Jenis","Metode Seleksi"'));
+
+  const backup = hub.store.exportUserBackup();
+  hub.store.clearFavorites();
+  hub.store.clearGlobalDocs();
+  hub.store.notes = {};
+  hub.store.checklists = {};
+  hub.store.importUserBackup(backup);
+
+  assert.equal(hub.store.favorites.has(sample.id), true);
+  assert.equal(hub.store.notes[sample.id], '=CMD("calc")');
+  assert.deepEqual([...hub.store.checklists[sample.id]], [0]);
+});
+
+await test('filter TOEFL/Bahasa, filter Update Terakhir, dan Mode Gabung Jabatan bekerja akurat', () => {
+  hub.store.resetFilters();
+  hub.store.filters.toeflMode = 'yes';
+  const withToefl = hub.getFilteredRows();
+  assert.ok(withToefl.length > 0 && withToefl.every(r => r._hasToefl));
+
+  hub.store.filters.toeflMode = 'no';
+  const withoutToefl = hub.getFilteredRows();
+  assert.ok(withoutToefl.length > 0 && withoutToefl.every(r => !r._hasToefl));
+  assert.equal(withToefl.length + withoutToefl.length, hub.store.rows.length);
+
+  hub.store.resetFilters();
+  hub.store.filters.onlyLatestUpdate = true;
+  const updRows = hub.getFilteredRows();
+  if (hub.store.latestUpdatedInstansi.size > 0) {
+    assert.ok(updRows.length > 0 && updRows.every(r => hub.store.latestUpdatedInstansi.has(r.i)));
+  }
+
+  hub.store.resetFilters();
+  const grouped = hub.getGroupedRows(hub.store.rows);
+  assert.ok(grouped.length > 0 && grouped.length < hub.store.rows.length);
+  const sumSlots = grouped.reduce((acc, g) => acc + g.totalSlots, 0);
+  assert.equal(sumSlots, hub.store.totalKebutuhan);
+});
+
+await test('Dompet Berkas Global menyinkronkan checklist lintas formasi & membersihkan tag HTML persyaratan', () => {
+  hub.store.clearGlobalDocs();
+  hub.store.checklists = {};
+  const sample = hub.store.rows[0];
+  const before = hub.store.getRowChecklistProgress(sample);
+  assert.equal(before.done, 0);
+
+  hub.store.toggleGlobalDoc('pasfoto');
+  hub.store.toggleGlobalDoc('ijazah');
+  const after = hub.store.getRowChecklistProgress(sample);
+  assert.ok(after.done >= 2, 'Pasfoto & Ijazah dari Dompet Berkas harus otomatis terhitung siap');
+
+  const backup = hub.store.exportUserBackup();
+  assert.ok(backup.globalDocs.includes('pasfoto'));
+  hub.store.clearGlobalDocs();
+  assert.equal(hub.store.globalDocs.size, 0);
+  hub.store.importUserBackup(backup);
+  assert.equal(hub.store.globalDocs.has('pasfoto'), true);
+  hub.store.clearGlobalDocs();
+
+  assert.equal(hub.stripHtmlTags('<b>Test</b>\r\nTeks'), 'Test Teks');
+});
+
+await test('seluruh modul UI (Explorer, Grouped, Drawer, DocsModal, Analitik, Linimasa, Compare, Favorit) merender tanpa error', () => {
+  hub.store.resetFilters();
+  hub.store.compareIds = [hub.store.rows[0].id, hub.store.rows[1].id];
+  hub.store.favorites = new Set([hub.store.rows[0].id]);
+
+  hub.renderExplorer();
+  assert.ok(document.getElementById('exp-results-region').innerHTML.includes('f-card'));
+
+  hub.store.filters.viewMode = 'grouped';
+  hub.renderExplorer();
+  assert.ok(document.getElementById('exp-results-region').innerHTML.includes('lokasi'));
+  hub.store.filters.viewMode = 'cards';
+
+  hub.openProfileModal();
+  assert.ok(document.getElementById('profile-modal').innerHTML.includes('Profil Pencocokan Saya'));
+  hub.closeProfileModal();
+
+  hub.openDocsModal();
+  assert.ok(document.getElementById('docs-modal').innerHTML.includes('Dompet Berkas Global'));
+  hub.closeDocsModal();
+
+  const multiRow = hub.store.rows.find(r => (hub.store.rowsByGroup.get(`${r.i}:${r.j}`)?.length || 0) > 1) || hub.store.rows[0];
+  hub.openDetailDrawer(multiRow.id, { updateHash: false });
+  const drawerHtml = document.getElementById('detail-drawer').innerHTML;
+  assert.ok(drawerHtml.includes('Checklist Berkas Persyaratan'));
+  assert.ok(drawerHtml.includes('Penempatan Lain Jabatan Ini'));
+  assert.ok(!drawerHtml.includes('<b>'), 'Tag HTML literal dari persyaratan harus sudah dibersihkan');
+  hub.closeDetailDrawer({ updateHash: false });
+
+  hub.renderAnalitik();
+  assert.ok(document.getElementById('an-body').innerHTML.includes('Top 12 Wilayah Penempatan'));
+
+  hub.renderLinimasa();
+  assert.ok(document.getElementById('tl-results-region').innerHTML.includes('tl-card'));
+
+  hub.renderCompareDock();
+  hub.renderCompareView();
+  assert.ok(document.getElementById('view-bandingkan').innerHTML.includes('Syarat TOEFL / Bahasa'));
+
+  hub.renderFavoritesView();
+  assert.ok(document.getElementById('view-favorit').innerHTML.includes('Dompet Berkas'));
+});
+
+console.log(`\nTotal: ${passed} passed, ${failed} failed`);

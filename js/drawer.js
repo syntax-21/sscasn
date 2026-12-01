@@ -4,29 +4,53 @@
 
 // js/drawer.js — Detail Slide-Over Drawer with Interactive Document Checklist & Related Timeline
 
-  const { store, PROVINCES, renderInstansiLogo, escapeHtml, fmtNum, fmtSalaryFull, fmtDateID, showToast } = window.CASNHub;
+  const {
+    store, PROVINCES, DOC_CATEGORIES, stripHtmlTags, renderInstansiLogo, escapeHtml,
+    normalizeExternalUrl, getRowMetode, fmtNum, fmtSalaryFull, fmtDateID,
+    getStageStatus, getRelatedTahapan, syncHashFromState, showToast,
+    activateFocusTrap, releaseFocusTrap
+  } = window.CASNHub;
 
 let currentDrawerId = null;
 
-function openDetailDrawer(id) {
+function openDetailDrawer(id, { updateHash = true } = {}) {
   const row = store.rowMap.get(id);
   if (!row) return;
+  const drawer = document.getElementById('detail-drawer');
+  const backdrop = document.getElementById('detail-backdrop');
+  if (!drawer || !backdrop) return;
+
+  const wasClosed = drawer.hidden;
   currentDrawerId = id;
-  document.getElementById('detail-backdrop').hidden = false;
-  document.getElementById('detail-drawer').hidden = false;
+  store.drawerId = id;
+  backdrop.hidden = false;
+  drawer.hidden = false;
   document.body.style.overflow = 'hidden';
+  if (updateHash && store.route === 'jelajah') syncHashFromState();
   renderDetailDrawer();
+  if (wasClosed) activateFocusTrap(drawer);
 }
 
-function closeDetailDrawer() {
+function closeDetailDrawer({ updateHash = true } = {}) {
+  const drawer = document.getElementById('detail-drawer');
+  const backdrop = document.getElementById('detail-backdrop');
+  if (!drawer || drawer.hidden) {
+    currentDrawerId = null;
+    store.drawerId = null;
+    return;
+  }
   currentDrawerId = null;
-  document.getElementById('detail-backdrop').hidden = true;
-  document.getElementById('detail-drawer').hidden = true;
+  store.drawerId = null;
+  if (backdrop) backdrop.hidden = true;
+  drawer.hidden = true;
   document.body.style.overflow = '';
+  releaseFocusTrap(drawer);
+  if (updateHash && store.route === 'jelajah') syncHashFromState();
 }
 
 function refreshDrawerIfOpen() {
   if (currentDrawerId) renderDetailDrawer();
+  refreshDocsModalIfOpen();
 }
 
 function renderDetailDrawer() {
@@ -38,7 +62,7 @@ function renderDetailDrawer() {
   const inst = dict.instansi[r.i] || '—';
   const jab = dict.jabatan[r.j] || '—';
   const loc = dict.lokasi[r.l] || '—';
-  const prov = r._prov >= 0 ? PROVINCES[r._prov] : '';
+  const prov = r._prov >= 0 ? PROVINCES[r._prov] : 'Pusat / Nasional';
   const eventName = dict.events[r.e]?.nama || 'Seleksi CASN 2026';
   const peng = dict.pengadaan[r.p] || '—';
   const jenis = dict.jenis[r.jf] || '—';
@@ -47,7 +71,7 @@ function renderDetailDrawer() {
   const isFav = store.favorites.has(r.id);
   const isCmp = store.compareIds.includes(r.id);
 
-  // User matched jurusan & age check
+  // User matched jurusan, age, & salary check
   const matchedJurSet = new Set([
     ...(store.filters.jurusan || []),
     ...(store.profile.jurusan || [])
@@ -61,15 +85,26 @@ function renderDetailDrawer() {
       : `<span class="tag tag-rose" style="margin-left:6px;">Di luar rentang (${userAge} th)</span>`;
   }
 
-  // Interactive document checklist
-  const reqs = Array.isArray(r.req) ? r.req : [];
-  const checkedSet = new Set(store.checklists[r.id] || []);
-  const checkedCount = reqs.filter(([reqIdx]) => checkedSet.has(reqIdx)).length;
+  const userMinSal = store.profile.minGaji ? Number(store.profile.minGaji) : (store.filters.minGaji ? Number(store.filters.minGaji) : null);
+  let salaryBadge = '';
+  if (userMinSal && r.g) {
+    salaryBadge = r._gMax >= userMinSal
+      ? `<span class="tag tag-emerald" style="margin-left:6px;">✓ Sesuai target</span>`
+      : `<span class="tag tag-amber" style="margin-left:6px;">Di bawah target</span>`;
+  }
 
-  // Related jadwal tahapan
-  const relatedRek = store.tahapan.find(t => t.rekrutmenId === r.r)
-    || store.tahapan.find(t => t.instansi === inst && t.pengadaan === peng)
-    || store.tahapan.find(t => t.instansi === inst);
+  // Interactive document checklist (merged with Dompet Berkas Global)
+  const reqs = Array.isArray(r.req) ? r.req : [];
+  const { done: checkedCount } = store.getRowChecklistProgress(r);
+
+  // Other locations for the same (instansi, jabatan)
+  const groupRows = store.rowsByGroup?.get(`${r.i}:${r.j}`) || [];
+  const otherLocs = groupRows.filter(x => x.id !== r.id);
+
+  // Related jadwal tahapan & metode seleksi
+  const relatedRek = getRelatedTahapan(r);
+  const metode = getRowMetode(r);
+  const now = new Date();
 
   drawer.innerHTML = `
     <div class="drawer-header">
@@ -79,12 +114,14 @@ function renderDetailDrawer() {
           <span style="font-size:13px;font-weight:600;color:var(--ink-2);">${escapeHtml(inst)}</span>
         </div>
         <h2 id="drawer-title" style="margin:0;font-size:17px;font-weight:800;line-height:1.3;">${escapeHtml(jab)}</h2>
-        <div style="margin-top:6px;font-size:12.5px;color:var(--ink-2);">${escapeHtml(loc)}${prov ? ` · <strong>${escapeHtml(prov)}</strong>` : ''}</div>
+        <div style="margin-top:6px;font-size:12.5px;color:var(--ink-2);">${escapeHtml(loc)} · <strong>${escapeHtml(prov)}</strong></div>
         <div class="tag-row" style="margin-top:8px;">
           <span class="tag tag-blue">${escapeHtml(peng)}</span>
+          <span class="tag ${metode.tagClass}">${escapeHtml(metode.label)}</span>
           <span class="tag">${escapeHtml(jenis)}</span>
           <span class="tag">${escapeHtml(eventName)}</span>
           ${r.str ? `<span class="tag tag-rose">Wajib STR</span>` : `<span class="tag tag-emerald">Tanpa STR</span>`}
+          ${r._hasToefl ? `<span class="tag tag-amber">Wajib Bahasa / TOEFL</span>` : ''}
         </div>
       </div>
       <button type="button" class="icon-btn" id="drawer-close" aria-label="Tutup panel">×</button>
@@ -98,7 +135,7 @@ function renderDetailDrawer() {
         </div>
         <div class="drawer-kpi">
           <div class="drawer-kpi-lbl">Rentang Gaji / Bulan</div>
-          <div class="drawer-kpi-val mono" style="color:${r.g ? 'var(--emerald-text)' : 'var(--ink-3)'};font-size:13.5px;">${fmtSalaryFull(r.g)}</div>
+          <div class="drawer-kpi-val mono" style="color:${r.g ? 'var(--emerald-text)' : 'var(--ink-3)'};font-size:13.5px;">${fmtSalaryFull(r.g)} ${salaryBadge}</div>
         </div>
         <div class="drawer-kpi">
           <div class="drawer-kpi-lbl">Batas Usia Pelamar</div>
@@ -107,6 +144,17 @@ function renderDetailDrawer() {
         <div class="drawer-kpi">
           <div class="drawer-kpi-lbl">Jenjang Pendidikan</div>
           <div class="drawer-kpi-val" style="font-size:13.5px;">${escapeHtml(r.gp || 'Sesuai kualifikasi')}</div>
+        </div>
+      </div>
+
+      <div class="drawer-section">
+        <h3>
+          <span>Metode Seleksi (CAT / Non-CAT)</span>
+          <span class="tag ${metode.tagClass}">${escapeHtml(metode.label)}</span>
+        </h3>
+        <div class="jobdesc-box" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+          <span style="flex:1;min-width:200px;">${escapeHtml(metode.catatan)}</span>
+          ${metode.sumber ? `<a href="${escapeHtml(metode.sumber)}" target="_blank" rel="noopener noreferrer" class="btn-outline" style="height:28px;font-size:12px;">Pengumuman Resmi ↗</a>` : ''}
         </div>
       </div>
 
@@ -133,19 +181,23 @@ function renderDetailDrawer() {
       <div class="drawer-section">
         <h3>
           <span>Checklist Berkas Persyaratan</span>
-          <span class="mono" style="color:var(--emerald-text);">${checkedCount}/${reqs.length} siap</span>
+          <span style="display:flex;align-items:center;gap:8px;text-transform:none;">
+            <button type="button" class="btn-outline" id="drw-open-docs" style="height:24px;padding:0 8px;font-size:11px;">Dompet Berkas (${store.globalDocs.size}/${DOC_CATEGORIES.length})</button>
+            <span class="mono" style="color:var(--emerald-text);">${checkedCount}/${reqs.length} siap</span>
+          </span>
         </h3>
         ${reqs.length ? `
           <div class="req-list">
             ${reqs.map(([reqIdx, wajib]) => {
-              const isChecked = checkedSet.has(reqIdx);
-              const text = dict.persyaratan[reqIdx] || 'Persyaratan dokumen';
+              const st = store.isReqChecked(r.id, reqIdx);
+              const text = stripHtmlTags(dict.persyaratan[reqIdx] || 'Persyaratan dokumen');
               return `
-                <label class="req-item ${isChecked ? 'checked' : ''}">
-                  <input type="checkbox" data-req-idx="${reqIdx}" ${isChecked ? 'checked' : ''}>
+                <label class="req-item ${st.checked ? 'checked' : ''}">
+                  <input type="checkbox" data-req-idx="${reqIdx}" ${st.checked ? 'checked' : ''}>
                   <div style="flex:1;">
-                    <div style="margin-bottom:3px;">
+                    <div style="margin-bottom:3px;display:flex;gap:5px;flex-wrap:wrap;">
                       <span class="tag ${wajib ? 'tag-rose' : 'tag-amber'}" style="font-size:10px;padding:1px 6px;">${wajib ? 'Wajib' : 'Kondisional / Opsional'}</span>
+                      ${st.viaGlobal ? `<span class="tag tag-emerald" style="font-size:10px;padding:1px 6px;">Dompet Berkas</span>` : ''}
                     </div>
                     <div class="req-text">${escapeHtml(text)}</div>
                   </div>
@@ -156,20 +208,52 @@ function renderDetailDrawer() {
         ` : `<div class="jobdesc-box" style="color:var(--ink-3);">Belum ada rincian berkas persyaratan di data ini.</div>`}
       </div>
 
+      ${otherLocs.length ? `
+        <div class="drawer-section">
+          <h3>
+            <span>Penempatan Lain Jabatan Ini (${otherLocs.length} lokasi lain)</span>
+            <button type="button" class="btn-ghost" id="drw-see-all-locs" style="color:var(--accent-text);font-size:11.5px;text-transform:none;padding:2px 6px;">Lihat semua (${groupRows.length}) →</button>
+          </h3>
+          <div class="jobdesc-box" style="display:flex;flex-direction:column;gap:6px;">
+            ${otherLocs.slice(0, 8).map(ol => `
+              <button type="button" class="jur-picker-item" style="padding:6px 8px;border-radius:6px;border:1px solid var(--border);" data-switch-row="${ol.id}">
+                <span style="text-align:left;">
+                  <strong style="display:block;font-size:12.5px;">${escapeHtml(dict.lokasi[ol.l] || '—')}</strong>
+                  <span style="font-size:11.5px;color:var(--ink-3);">${escapeHtml(ol._prov >= 0 ? PROVINCES[ol._prov] : 'Pusat / Nasional')}</span>
+                </span>
+                <span class="slot-pill" style="font-size:11.5px;">${fmtNum(ol.n)} kursi</span>
+              </button>
+            `).join('')}
+            ${otherLocs.length > 8 ? `<div style="font-size:12px;color:var(--ink-3);padding-top:2px;">+${otherLocs.length - 8} lokasi lainnya</div>` : ''}
+          </div>
+        </div>
+      ` : ''}
+
       ${relatedRek ? `
         <div class="drawer-section">
           <h3>
-            <span>Jadwal Terkait (${escapeHtml(relatedRek.instansi)})</span>
-            <a href="#linimasa" id="drawer-go-tl" style="color:var(--accent-text);font-size:11.5px;text-transform:none;">Lihat semua →</a>
+            <span>Jadwal Terkait (${escapeHtml(relatedRek.pengadaan)})</span>
+            <a href="#linimasa" id="drawer-go-tl" style="color:var(--accent-text);font-size:11.5px;text-transform:none;">Lihat semua (${relatedRek.tahapan.length}) →</a>
           </h3>
-          <div class="jobdesc-box" style="display:flex;flex-direction:column;gap:7px;">
-            ${relatedRek.tahapan.slice(0, 5).map(t => `
-              <div style="display:flex;justify-content:space-between;gap:10px;font-size:12.5px;">
-                <span style="font-weight:600;color:var(--ink);">${escapeHtml(t.nama)}</span>
-                <span class="mono" style="color:var(--ink-3);white-space:nowrap;">${fmtDateID(t.mulai)} – ${fmtDateID(t.akhir)}</span>
-              </div>
-            `).join('')}
-            ${relatedRek.tahapan.length > 5 ? `<div style="font-size:12px;color:var(--ink-3);">+${relatedRek.tahapan.length - 5} tahapan lainnya di menu Linimasa</div>` : ''}
+          <div class="jobdesc-box" style="display:flex;flex-direction:column;gap:9px;">
+            ${relatedRek.tahapan.slice(0, 6).map(t => {
+              const st = getStageStatus(t.mulai, t.akhir, now);
+              const stClass = st.code === 'live' ? 'tag-blue' : (st.code === 'upcoming' ? 'tag-amber' : '');
+              const linkUrl = normalizeExternalUrl(t.link);
+              return `
+                <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;font-size:12.5px;">
+                  <div style="min-width:0;">
+                    <div style="font-weight:600;color:var(--ink);">${escapeHtml(t.nama)}</div>
+                    <div class="mono" style="font-size:11.5px;color:var(--ink-3);margin-top:2px;">${fmtDateID(t.mulai)} – ${fmtDateID(t.akhir)}</div>
+                  </div>
+                  <div style="display:flex;align-items:center;gap:5px;flex-shrink:0;">
+                    <span class="tag ${stClass}" style="font-size:10.5px;">${escapeHtml(st.countdown || st.label)}</span>
+                    ${linkUrl ? `<a href="${escapeHtml(linkUrl)}" target="_blank" rel="noopener noreferrer" class="btn-outline" style="height:24px;padding:0 8px;font-size:11px;">Pengumuman ↗</a>` : ''}
+                  </div>
+                </div>
+              `;
+            }).join('')}
+            ${relatedRek.tahapan.length > 6 ? `<div style="font-size:12px;color:var(--ink-3);">+${relatedRek.tahapan.length - 6} tahapan lainnya di menu Linimasa</div>` : ''}
           </div>
         </div>
       ` : ''}
@@ -184,6 +268,8 @@ function renderDetailDrawer() {
           ${isCmp ? '✓ Dibandingkan' : '⇄ Bandingkan'}
         </button>
         <button type="button" class="btn-outline" id="drw-copy" title="Salin ringkasan formasi">Salin</button>
+        <button type="button" class="btn-outline" id="drw-share" title="Salin tautan langsung formasi">Link</button>
+        <button type="button" class="btn-outline" id="drw-print" title="Cetak atau simpan PDF">Cetak</button>
       </div>
       <a href="https://sscasn.bkn.go.id/" target="_blank" rel="noopener noreferrer" class="btn-primary-sm">
         Daftar SSCASN ↗
@@ -191,14 +277,18 @@ function renderDetailDrawer() {
     </div>
   `;
 
-  drawer.querySelector('#drawer-close').onclick = closeDetailDrawer;
+  drawer.querySelector('#drawer-close').onclick = () => closeDetailDrawer();
   drawer.querySelector('#drw-fav').onclick = () => store.toggleFavorite(r.id);
   drawer.querySelector('#drw-cmp').onclick = () => store.toggleCompare(r.id);
-  drawer.querySelector('#drawer-go-tl')?.addEventListener('click', () => {
+  drawer.querySelector('#drawer-go-tl')?.addEventListener('click', (e) => {
+    e.preventDefault();
     store.linimasa.instansi = relatedRek.instansi;
-    closeDetailDrawer();
+    store.linimasa.pengadaan = relatedRek.pengadaan || '';
+    closeDetailDrawer({ updateHash: false });
+    window.location.hash = '#linimasa';
   });
   drawer.querySelector('#drw-copy').onclick = async () => {
+    const shareUrl = `${window.location.origin === 'null' ? '' : window.location.origin}${window.location.pathname}#jelajah?id=${encodeURIComponent(r.id)}`;
     const summary = [
       `Formasi CASN 2026 — ${jab}`,
       `Instansi: ${inst}`,
@@ -207,6 +297,7 @@ function renderDetailDrawer() {
       `Kebutuhan: ${r.n} kursi | Usia: ${r.u ? r.u[0] + '-' + r.u[1] + ' th' : '-'}`,
       `Gaji: ${fmtSalaryFull(r.g)}`,
       `Jenjang: ${r.gp || '-'}`,
+      `Tautan Formasi: ${shareUrl}`,
       `Portal Resmi: https://sscasn.bkn.go.id/`
     ].join('\n');
     try {
@@ -216,6 +307,29 @@ function renderDetailDrawer() {
       showToast('Gagal menyalin otomatis');
     }
   };
+  drawer.querySelector('#drw-share').onclick = async () => {
+    const base = window.location.href.split('#')[0];
+    const url = `${base}#jelajah?id=${encodeURIComponent(r.id)}`;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast('Tautan formasi disalin ✓');
+    } catch {
+      showToast('Gagal menyalin tautan');
+    }
+  };
+  drawer.querySelector('#drw-print').onclick = () => {
+    document.body.classList.add('printing-drawer');
+    try { window.print(); } catch {}
+    setTimeout(() => document.body.classList.remove('printing-drawer'), 300);
+  };
+  drawer.querySelector('#drw-open-docs')?.addEventListener('click', openDocsModal);
+  drawer.querySelector('#drw-see-all-locs')?.addEventListener('click', () => {
+    closeDetailDrawer({ updateHash: false });
+    store.jumpToExplorer({ instansi: String(r.i), q: jab, viewMode: 'cards' });
+  });
+  drawer.querySelectorAll('[data-switch-row]').forEach(btn => {
+    btn.addEventListener('click', () => openDetailDrawer(btn.dataset.switchRow));
+  });
   drawer.querySelectorAll('input[data-req-idx]').forEach(cb => {
     cb.addEventListener('change', () => {
       store.toggleChecklist(r.id, Number(cb.dataset.reqIdx));
@@ -223,5 +337,81 @@ function renderDetailDrawer() {
   });
 }
 
-  Object.assign(window.CASNHub, { openDetailDrawer, closeDetailDrawer, refreshDrawerIfOpen });
+/* =========================================================
+   Dompet Berkas Global Modal
+   ========================================================= */
+function openDocsModal() {
+  const modal = document.getElementById('docs-modal');
+  const backdrop = document.getElementById('docs-backdrop');
+  if (!modal || !backdrop) return;
+  backdrop.hidden = false;
+  modal.hidden = false;
+  renderDocsModal();
+  activateFocusTrap(modal);
+}
+
+function closeDocsModal() {
+  const modal = document.getElementById('docs-modal');
+  const backdrop = document.getElementById('docs-backdrop');
+  if (backdrop) backdrop.hidden = true;
+  if (modal && !modal.hidden) {
+    modal.hidden = true;
+    releaseFocusTrap(modal);
+  }
+}
+
+function refreshDocsModalIfOpen() {
+  const modal = document.getElementById('docs-modal');
+  if (modal && !modal.hidden) renderDocsModal();
+}
+
+function renderDocsModal() {
+  const modal = document.getElementById('docs-modal');
+  if (!modal) return;
+  const doneCount = store.globalDocs.size;
+
+  modal.innerHTML = `
+    <div class="modal-head">
+      <h2 id="docs-modal-title">Dompet Berkas Global (${doneCount}/${DOC_CATEGORIES.length})</h2>
+      <button type="button" class="icon-btn" id="dm-close" aria-label="Tutup">×</button>
+    </div>
+    <div class="modal-body">
+      <p style="margin:0;font-size:13px;color:var(--ink-2);">
+        Centang berkas umum yang sudah kamu siapkan sekali saja — status kesiapan berkas di <strong>seluruh formasi &amp; Favorit</strong> otomatis tersinkronisasi.
+      </p>
+      <div class="req-list">
+        ${DOC_CATEGORIES.map(cat => {
+          const checked = store.globalDocs.has(cat.id);
+          return `
+            <label class="req-item ${checked ? 'checked' : ''}">
+              <input type="checkbox" data-doc-cat="${cat.id}" ${checked ? 'checked' : ''}>
+              <div style="flex:1;">
+                <div class="req-text" style="font-weight:600;">${escapeHtml(cat.label)}</div>
+                <div style="font-size:12px;color:var(--ink-3);margin-top:2px;">${escapeHtml(cat.hint)}</div>
+              </div>
+            </label>
+          `;
+        }).join('')}
+      </div>
+    </div>
+    <div class="modal-foot">
+      <button type="button" class="btn-ghost" id="dm-clear" style="color:var(--rose-text);">Kosongkan Semua</button>
+      <button type="button" class="btn-primary" id="dm-done">Selesai</button>
+    </div>
+  `;
+
+  modal.querySelector('#dm-close').onclick = closeDocsModal;
+  modal.querySelector('#dm-done').onclick = closeDocsModal;
+  modal.querySelector('#dm-clear').onclick = () => {
+    store.clearGlobalDocs();
+    showToast('Dompet berkas dikosongkan');
+  };
+  modal.querySelectorAll('input[data-doc-cat]').forEach(cb => {
+    cb.addEventListener('change', () => {
+      store.toggleGlobalDoc(cb.dataset.docCat);
+    });
+  });
+}
+
+  Object.assign(window.CASNHub, { openDetailDrawer, closeDetailDrawer, refreshDrawerIfOpen, openDocsModal, closeDocsModal });
 })();

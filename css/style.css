@@ -124,6 +124,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
 button { cursor: pointer; }
 [hidden] { display: none !important; }
 .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 
 /* ---------- Topbar ---------- */
 .topbar {
@@ -683,6 +687,29 @@ button { cursor: pointer; }
   padding: 0 2px;
   font-size: 14px;
   line-height: 1;
+}
+
+.info-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  margin-bottom: 12px;
+  border-radius: var(--radius-md);
+  background: var(--amber-soft);
+  border: 1px solid var(--amber-border);
+  color: var(--amber-text);
+  font-size: 12.5px;
+}
+
+.filter-backdrop {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: var(--scrim);
+  z-index: 70;
 }
 
 /* ---------- Formasi Cards ---------- */
@@ -1573,6 +1600,7 @@ button { cursor: pointer; }
     transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1);
   }
   .filter-sidebar.mobile-open { transform: translateX(0); }
+  .filter-backdrop:not([hidden]) { display: block; }
   .btn-mobile-filter { display: inline-flex; }
   .kpi-grid-4 { grid-template-columns: repeat(2, 1fr); }
   .charts-grid { grid-template-columns: 1fr; }
@@ -1582,6 +1610,7 @@ button { cursor: pointer; }
 @media (max-width: 760px) {
   .nav-desktop { display: none; }
   .btn-primary-sm span { display: none; }
+  #btn-open-docs span { display: none; }
   .nav-mobile { display: grid; }
   .app-main { padding: 14px 14px 80px; }
   .app-footer { padding-bottom: 72px; }
@@ -1590,4 +1619,42 @@ button { cursor: pointer; }
   .hero-strip { padding: 14px; }
   .kpi-chip { min-width: calc(50% - 6px); flex: 1; }
   .drawer-kpi-grid { grid-template-columns: 1fr; }
+}
+
+/* ---------- Print / Save PDF ---------- */
+@media print {
+  :root, [data-theme="dark"] {
+    --bg: #ffffff;
+    --surface: #ffffff;
+    --surface-2: #f8fafc;
+    --border: #cbd5e1;
+    --ink: #0f172a;
+    --ink-2: #334155;
+    --ink-3: #475569;
+  }
+  body { background: #fff !important; color: #0f172a !important; }
+  .topbar, .nav-mobile, .compare-dock, .filter-sidebar, .filter-backdrop,
+  .drawer-backdrop, .modal-backdrop, .modal-dialog, .drawer-footer,
+  .app-footer, .toast-container, .toolbar-controls, .page-btns,
+  .btn-outline, .btn-primary, .btn-primary-sm, .btn-ghost, .icon-btn,
+  .f-card-actions, .search-bar-wrap {
+    display: none !important;
+  }
+  .app-main { max-width: 100%; padding: 0; }
+  .explorer-layout { grid-template-columns: 1fr; }
+  .compare-table-wrap, .table-wrap, .f-card {
+    box-shadow: none !important;
+    border-color: #cbd5e1 !important;
+  }
+  body.printing-drawer #app-main { display: none !important; }
+  body.printing-drawer #detail-drawer {
+    display: flex !important;
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  body.printing-drawer .drawer-body { overflow: visible !important; padding: 12px 0 !important; }
 }

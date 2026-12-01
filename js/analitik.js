@@ -4,45 +4,62 @@
 
 // js/analitik.js — Interactive Analytics Dashboard & Data Update History
 
-  const { store, renderInstansiLogo, escapeHtml, fmtNum, fmtRpShort, fmtDateTimeID } = window.CASNHub;
+  const {
+    store, PROVINCES, METODE_META, renderInstansiLogo, escapeHtml, fmtNum,
+    fmtRpShort, fmtDateTimeID, syncHashFromState, bindActivate
+  } = window.CASNHub;
+
+const SALARY_BUCKETS = [
+  { label: '≤ Rp 3 jt', min: 0, max: 3_000_000 },
+  { label: 'Rp 3 – 5 jt', min: 3_000_001, max: 5_000_000 },
+  { label: 'Rp 5 – 7 jt', min: 5_000_001, max: 7_000_000 },
+  { label: 'Rp 7 – 10 jt', min: 7_000_001, max: 10_000_000 },
+  { label: 'Rp 10 – 15 jt', min: 10_000_001, max: 15_000_000 },
+  { label: '> Rp 15 jt', min: 15_000_001, max: Infinity }
+];
 
 let jurPickerQuery = '';
+let jurPickerTimer = null;
 
-function renderAnalitik() {
-  const root = document.getElementById('view-analitik');
-  if (!root || !store.loaded) return;
+function computeMedianSalary(samples, isSlot) {
+  if (!samples.length) return 0;
+  const sorted = [...samples].sort((a, b) => a.g - b.g);
+  if (!isSlot) {
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 === 1
+      ? sorted[mid].g
+      : Math.round((sorted[mid - 1].g + sorted[mid].g) / 2);
+  }
+  const totalW = sorted.reduce((acc, x) => acc + x.w, 0);
+  if (!totalW) return 0;
+  const target = totalW / 2;
+  let cum = 0;
+  for (const s of sorted) {
+    cum += s.w;
+    if (cum >= target) return s.g;
+  }
+  return sorted[sorted.length - 1].g;
+}
 
-  const dict = store.dict;
-  const metric = store.analitik.metric; // 'kebutuhan' | 'formasi'
-  const jurIdx = store.analitik.jurusanIdx;
+function computeAnalitikSummary(rows, metric = 'kebutuhan', includeJur = true) {
   const isSlot = metric === 'kebutuhan';
-
-  // Filter rows by chosen jurusan if selected
-  const rows = jurIdx !== ''
-    ? store.rows.filter(r => r.jur && r.jur.includes(Number(jurIdx)))
-    : store.rows;
-
   const totalFormasi = rows.length;
   let totalKebutuhan = 0;
-  let salCount = 0;
-  let salSumMax = 0;
+  let salFormasiCount = 0;
+  let salWeightSum = 0;
+  let salWeightedValSum = 0;
+  const salSamples = [];
   const instSet = new Set();
 
-  // Aggregations
   const byInst = new Map();
   const byPeng = new Map();
   const byJenis = new Map();
+  const byMetode = new Map();
   const byGP = new Map();
   const byJab = new Map();
   const byJur = new Map();
-  const salaryBuckets = [
-    { label: '< Rp 3 jt', min: 0, max: 3_000_000, val: 0 },
-    { label: 'Rp 3 – 5 jt', min: 3_000_000, max: 5_000_000, val: 0 },
-    { label: 'Rp 5 – 7 jt', min: 5_000_000, max: 7_000_000, val: 0 },
-    { label: 'Rp 7 – 10 jt', min: 7_000_000, max: 10_000_000, val: 0 },
-    { label: 'Rp 10 – 15 jt', min: 10_000_000, max: 15_000_000, val: 0 },
-    { label: '> Rp 15 jt', min: 15_000_000, max: Infinity, val: 0 }
-  ];
+  const byProv = new Map();
+  const salaryBuckets = SALARY_BUCKETS.map(b => ({ ...b, val: 0 }));
 
   const add = (map, key, w) => map.set(key, (map.get(key) || 0) + w);
 
@@ -55,104 +72,203 @@ function renderAnalitik() {
     add(byInst, r.i, w);
     add(byPeng, r.p, w);
     add(byJenis, r.jf, w);
-    add(byGP, r.gp || 'Tidak dicantumkan', w);
+    add(byMetode, r._metode || 'unknown', w);
+    add(byProv, r._prov, w);
     add(byJab, r.j, w);
 
+    const gpTokens = r._gpTokens?.length ? r._gpTokens : (r.gp ? [r.gp] : ['Tidak dicantumkan']);
+    for (const tok of gpTokens) {
+      add(byGP, tok, w);
+    }
+
     if (r._gMax > 0) {
-      salCount++;
-      salSumMax += r._gMax;
+      salFormasiCount++;
+      salWeightSum += w;
+      salWeightedValSum += r._gMax * w;
+      salSamples.push({ g: r._gMax, w });
       for (const b of salaryBuckets) {
-        if (r._gMax >= b.min && r._gMax < b.max) {
+        if (r._gMax >= b.min && r._gMax <= b.max) {
           b.val += w;
           break;
         }
       }
     }
 
-    if (jurIdx === '' && r.jur) {
+    if (includeJur && r.jur) {
       for (let k = 0; k < r.jur.length; k++) {
         add(byJur, r.jur[k], w);
       }
     }
   }
 
-  const avgMaxSalary = salCount ? Math.round(salSumMax / salCount) : 0;
+  const avgMaxSalary = salWeightSum ? Math.round(salWeightedValSum / salWeightSum) : 0;
+  const medianMaxSalary = computeMedianSalary(salSamples, isSlot);
   const sortDesc = (entries) => entries.sort((a, b) => b[1] - a[1]);
 
-  const topInst = sortDesc([...byInst.entries()]);
-  const topPeng = sortDesc([...byPeng.entries()]);
-  const topJenis = sortDesc([...byJenis.entries()]);
-  const topGP = sortDesc([...byGP.entries()]).slice(0, 10);
-  const topJab = sortDesc([...byJab.entries()]).slice(0, 12);
-  const topJur = sortDesc([...byJur.entries()]).slice(0, 12);
+  return {
+    totalFormasi,
+    totalKebutuhan,
+    salFormasiCount,
+    avgMaxSalary,
+    medianMaxSalary,
+    instCount: instSet.size,
+    topInst: sortDesc([...byInst.entries()]),
+    topPeng: sortDesc([...byPeng.entries()]),
+    topJenis: sortDesc([...byJenis.entries()]),
+    topMetode: sortDesc([...byMetode.entries()]),
+    topProv: sortDesc([...byProv.entries()]).slice(0, 12),
+    topGP: sortDesc([...byGP.entries()]).slice(0, 10),
+    topJab: sortDesc([...byJab.entries()]).slice(0, 12),
+    topJur: sortDesc([...byJur.entries()]).slice(0, 12),
+    salaryBuckets
+  };
+}
 
-  // Jurusan dropdown suggestions
+function renderAnalitik() {
+  const root = document.getElementById('view-analitik');
+  if (!root || !store.loaded) return;
+
+  if (!root.querySelector('#an-shell')) {
+    root.innerHTML = `
+      <div id="an-shell">
+        <div id="an-head"></div>
+        <div class="chart-card" style="margin-bottom:16px;padding:14px 16px;">
+          <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
+            <div style="flex:1;min-width:240px;">
+              <label class="filter-label" for="an-jur-search" style="margin-bottom:4px;">Analisis khusus jurusanmu (opsional)</label>
+              <input type="text" id="an-jur-search" class="input-control" value="${escapeHtml(jurPickerQuery)}" placeholder="Ketik jurusan (cth: S-1 Akuntansi, S-1 Teknik Informatika)…">
+            </div>
+            <div id="an-jur-actions"></div>
+          </div>
+          <div id="an-jur-suggestions"></div>
+        </div>
+        <div id="an-body"></div>
+      </div>
+    `;
+    bindAnalitikShellEvents(root);
+  }
+
+  renderAnalitikDynamic(root);
+}
+
+function renderJurSuggestions(root, dict) {
+  const box = root.querySelector('#an-jur-suggestions');
+  if (!box) return;
   const jq = jurPickerQuery.trim().toLowerCase();
   const jurSuggestions = jq.length >= 2
     ? dict.jurusan.map((name, idx) => ({ name, idx })).filter(x => x.name.toLowerCase().includes(jq)).slice(0, 20)
     : [];
 
+  box.innerHTML = jurSuggestions.length ? `
+    <div class="jur-picker-results" style="margin-top:8px;">
+      ${jurSuggestions.map(x => `
+        <button type="button" class="jur-picker-item" data-an-jur="${x.idx}">
+          <span>${escapeHtml(x.name)}</span>
+          <span>Analisis →</span>
+        </button>
+      `).join('')}
+    </div>
+  ` : (jq.length >= 2 ? `<div style="font-size:12px;color:var(--ink-3);margin-top:6px;">Jurusan "${escapeHtml(jurPickerQuery)}" tidak ditemukan.</div>` : '');
+
+  box.querySelectorAll('[data-an-jur]').forEach(btn => {
+    btn.onclick = () => {
+      store.analitik.jurusanIdx = btn.dataset.anJur;
+      jurPickerQuery = '';
+      const inp = root.querySelector('#an-jur-search');
+      if (inp) inp.value = '';
+      syncHashFromState();
+      renderAnalitikDynamic(root);
+    };
+  });
+}
+
+function renderAnalitikDynamic(root) {
+  const dict = store.dict;
+  const metric = store.analitik.metric;
+  const jurIdx = store.analitik.jurusanIdx;
+  const isSlot = metric === 'kebutuhan';
   const unitLabel = isSlot ? 'kursi' : 'formasi';
 
-  root.innerHTML = `
-    <div class="section-header">
-      <div>
-        <h1>Analitik Formasi CASN 2026</h1>
-        <p>${jurIdx !== '' ? `Fokus jurusan: <strong>${escapeHtml(dict.jurusan[Number(jurIdx)])}</strong>` : 'Ringkasan distribusi kursi, instansi, jenjang, dan rentang gaji lintas pengadaan.'}</p>
-      </div>
-      <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
-        <div class="pill-toggle-group" role="group" aria-label="Basis perhitungan">
-          <button type="button" class="pill-opt ${isSlot ? 'active' : ''}" data-metric="kebutuhan">Hitung Kebutuhan Kursi</button>
-          <button type="button" class="pill-opt ${!isSlot ? 'active' : ''}" data-metric="formasi">Hitung Jumlah Formasi</button>
-        </div>
-      </div>
-    </div>
+  const rows = jurIdx !== ''
+    ? store.rows.filter(r => r.jur && r.jur.includes(Number(jurIdx)))
+    : store.rows;
 
-    <div class="chart-card" style="margin-bottom:16px;padding:14px 16px;">
-      <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
-        <div style="flex:1;min-width:240px;">
-          <label class="filter-label" for="an-jur-search" style="margin-bottom:4px;">Analisis khusus jurusanmu (opsional)</label>
-          <input type="text" id="an-jur-search" class="input-control" value="${escapeHtml(jurPickerQuery)}" placeholder="Ketik jurusan (cth: S-1 Akuntansi, S-1 Teknik Informatika)…">
+  const summary = computeAnalitikSummary(rows, metric, jurIdx === '');
+
+  const headBox = root.querySelector('#an-head');
+  if (headBox) {
+    headBox.innerHTML = `
+      <div class="section-header">
+        <div>
+          <h1>Analitik Formasi CASN 2026</h1>
+          <p>${jurIdx !== '' ? `Fokus jurusan: <strong>${escapeHtml(dict.jurusan[Number(jurIdx)] || '')}</strong>` : 'Ringkasan distribusi kursi, instansi, wilayah, jenjang, dan rentang gaji lintas pengadaan.'}</p>
         </div>
-        ${jurIdx !== '' ? `
-          <div style="display:flex;align-items:center;gap:8px;padding-top:18px;">
-            <span class="tag tag-emerald">${escapeHtml(dict.jurusan[Number(jurIdx)])}</span>
-            <button type="button" class="btn-outline" style="height:32px;font-size:12px;" id="an-clear-jur">Reset Jurusan</button>
-            <button type="button" class="btn-primary-sm" id="an-open-jur-exp">Lihat di Jelajah →</button>
+        <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
+          <div class="pill-toggle-group" role="group" aria-label="Basis perhitungan">
+            <button type="button" class="pill-opt ${isSlot ? 'active' : ''}" data-metric="kebutuhan">Hitung Kebutuhan Kursi</button>
+            <button type="button" class="pill-opt ${!isSlot ? 'active' : ''}" data-metric="formasi">Hitung Jumlah Formasi</button>
           </div>
-        ` : ''}
-      </div>
-      ${jurSuggestions.length ? `
-        <div class="jur-picker-results" style="margin-top:8px;">
-          ${jurSuggestions.map(x => `
-            <button type="button" class="jur-picker-item" data-an-jur="${x.idx}">
-              <span>${escapeHtml(x.name)}</span>
-              <span>Analisis →</span>
-            </button>
-          `).join('')}
         </div>
-      ` : ''}
-    </div>
+      </div>
+    `;
+    headBox.querySelectorAll('[data-metric]').forEach(btn => {
+      btn.onclick = () => {
+        store.analitik.metric = btn.dataset.metric;
+        syncHashFromState();
+        renderAnalitikDynamic(root);
+      };
+    });
+  }
 
+  const jurInp = root.querySelector('#an-jur-search');
+  if (jurInp && document.activeElement !== jurInp && jurInp.value !== jurPickerQuery) {
+    jurInp.value = jurPickerQuery;
+  }
+
+  const actBox = root.querySelector('#an-jur-actions');
+  if (actBox) {
+    actBox.innerHTML = jurIdx !== '' ? `
+      <div style="display:flex;align-items:center;gap:8px;padding-top:18px;flex-wrap:wrap;">
+        <span class="tag tag-emerald">${escapeHtml(dict.jurusan[Number(jurIdx)] || '')}</span>
+        <button type="button" class="btn-outline" style="height:32px;font-size:12px;" id="an-clear-jur">Reset Jurusan</button>
+        <button type="button" class="btn-primary-sm" id="an-open-jur-exp">Lihat di Jelajah →</button>
+      </div>
+    ` : '';
+    actBox.querySelector('#an-clear-jur')?.addEventListener('click', () => {
+      store.analitik.jurusanIdx = '';
+      syncHashFromState();
+      renderAnalitikDynamic(root);
+    });
+    actBox.querySelector('#an-open-jur-exp')?.addEventListener('click', () => {
+      store.jumpToExplorer({ jurusan: [Number(store.analitik.jurusanIdx)] });
+    });
+  }
+
+  renderJurSuggestions(root, dict);
+
+  const bodyBox = root.querySelector('#an-body');
+  if (!bodyBox) return;
+
+  bodyBox.innerHTML = `
     <div class="kpi-grid-4">
       <div class="kpi-card">
         <div class="kpi-card-label">Total Formasi</div>
-        <div class="kpi-card-value">${fmtNum(totalFormasi)}</div>
+        <div class="kpi-card-value">${fmtNum(summary.totalFormasi)}</div>
         <div class="kpi-card-sub">Lowongan jabatan unik</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-card-label">Total Kebutuhan</div>
-        <div class="kpi-card-value" style="color:var(--accent-text);">${fmtNum(totalKebutuhan)}</div>
+        <div class="kpi-card-value" style="color:var(--accent-text);">${fmtNum(summary.totalKebutuhan)}</div>
         <div class="kpi-card-sub">Total kuota kursi pelamar</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-card-label">Rata-rata Gaji Maksimal</div>
-        <div class="kpi-card-value" style="color:var(--emerald-text);">${avgMaxSalary ? fmtRpShort(avgMaxSalary) : '—'}</div>
-        <div class="kpi-card-sub">Dari ${fmtNum(salCount)} formasi bergaji</div>
+        <div class="kpi-card-label">Gaji Maksimal (${isSlot ? 'Bobot Kursi' : 'Per Formasi'})</div>
+        <div class="kpi-card-value" style="color:var(--emerald-text);">${summary.avgMaxSalary ? fmtRpShort(summary.avgMaxSalary) : '—'}</div>
+        <div class="kpi-card-sub">Median: <strong>${summary.medianMaxSalary ? fmtRpShort(summary.medianMaxSalary) : '—'}</strong> · ${fmtNum(summary.salFormasiCount)} formasi bergaji</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-card-label">Instansi Membuka</div>
-        <div class="kpi-card-value">${instSet.size}</div>
+        <div class="kpi-card-value">${summary.instCount}</div>
         <div class="kpi-card-sub">Kementerian &amp; lembaga</div>
       </div>
     </div>
@@ -164,7 +280,7 @@ function renderAnalitik() {
           <span>Klik baris untuk langsung memfilter di Jelajah</span>
         </div>
         ${renderBars(
-          topInst.map(([idx, val]) => ({
+          summary.topInst.map(([idx, val]) => ({
             label: dict.instansi[idx],
             logoHtml: renderInstansiLogo(idx, 24),
             val,
@@ -181,7 +297,7 @@ function renderAnalitik() {
           <span>Berdasarkan ${unitLabel}</span>
         </div>
         ${renderBars(
-          topPeng.map(([idx, val]) => ({
+          summary.topPeng.map(([idx, val]) => ({
             label: dict.pengadaan[idx],
             val,
             attr: `data-jump-peng="${idx}"`
@@ -192,7 +308,7 @@ function renderAnalitik() {
         <div style="height:16px;"></div>
         <div style="font-size:12px;font-weight:700;color:var(--ink-3);margin-bottom:8px;text-transform:uppercase;">Kategori Formasi</div>
         ${renderBars(
-          topJenis.map(([idx, val]) => ({
+          summary.topJenis.map(([idx, val]) => ({
             label: dict.jenis[idx],
             val,
             attr: `data-jump-jenis="${idx}"`
@@ -200,17 +316,48 @@ function renderAnalitik() {
           unitLabel,
           'violet'
         )}
+        <div style="height:16px;"></div>
+        <div style="font-size:12px;font-weight:700;color:var(--ink-3);margin-bottom:8px;text-transform:uppercase;">Metode Seleksi (CAT / Non-CAT)</div>
+        ${renderBars(
+          summary.topMetode.map(([mode, val]) => ({
+            label: METODE_META[mode]?.label || mode,
+            val,
+            attr: `data-jump-metode="${mode}"`
+          })),
+          unitLabel,
+          'amber'
+        )}
       </div>
 
       <div class="chart-card">
         <div class="chart-card-head">
           <h2>Sebaran Gaji Maksimal</h2>
-          <span>${fmtNum(salCount)} formasi dengan info gaji</span>
+          <span>Klik rentang gaji untuk filter (${fmtNum(summary.salFormasiCount)} formasi)</span>
         </div>
         ${renderBars(
-          salaryBuckets.map(b => ({ label: b.label, val: b.val })),
+          summary.salaryBuckets.map(b => ({
+            label: b.label,
+            val: b.val,
+            attr: `data-jump-sal-min="${b.min || ''}" data-jump-sal-max="${Number.isFinite(b.max) ? b.max : ''}"`
+          })),
           unitLabel,
           'amber'
+        )}
+      </div>
+
+      <div class="chart-card">
+        <div class="chart-card-head">
+          <h2>Top 12 Wilayah Penempatan</h2>
+          <span>Klik wilayah untuk jelajah</span>
+        </div>
+        ${renderBars(
+          summary.topProv.map(([provCode, val]) => ({
+            label: provCode >= 0 ? PROVINCES[provCode] : 'Pusat / Nasional / Lainnya',
+            val,
+            attr: `data-jump-prov="${provCode}"`
+          })),
+          unitLabel,
+          ''
         )}
       </div>
 
@@ -220,23 +367,23 @@ function renderAnalitik() {
           <span>Klik untuk jelajah</span>
         </div>
         ${renderBars(
-          topGP.map(([gp, val]) => ({
+          summary.topGP.map(([gp, val]) => ({
             label: gp,
             val,
             attr: gp !== 'Tidak dicantumkan' ? `data-jump-gp="${escapeHtml(gp)}"` : ''
           })),
           unitLabel,
-          ''
+          'violet'
         )}
       </div>
 
-      <div class="chart-card">
+      <div class="chart-card span-2">
         <div class="chart-card-head">
           <h2>Top 12 Jabatan Terbanyak</h2>
           <span>Klik untuk cari jabatan</span>
         </div>
         ${renderBars(
-          topJab.map(([idx, val]) => ({
+          summary.topJab.map(([idx, val]) => ({
             label: dict.jabatan[idx],
             val,
             attr: `data-jump-q="${escapeHtml(dict.jabatan[idx])}"`
@@ -253,7 +400,7 @@ function renderAnalitik() {
             <span>Klik jurusan untuk langsung melihat formasinya</span>
           </div>
           ${renderBars(
-            topJur.map(([idx, val]) => ({
+            summary.topJur.map(([idx, val]) => ({
               label: dict.jurusan[idx],
               val,
               attr: `data-jump-jur="${idx}"`
@@ -265,10 +412,10 @@ function renderAnalitik() {
       ` : ''}
     </div>
 
-    ${renderUpdateHistory()}
+    ${renderUpdateHistory(store.updates)}
   `;
 
-  bindAnalitikEvents(root);
+  bindAnalitikBodyEvents(bodyBox);
 }
 
 function renderBars(items, unit, colorClass) {
@@ -279,8 +426,9 @@ function renderBars(items, unit, colorClass) {
       ${items.map(item => {
         const pct = Math.max(1.5, (item.val / maxVal) * 100);
         const clickable = item.attr ? 'clickable' : '';
+        const a11yAttrs = item.attr ? `tabindex="0" role="button"` : '';
         return `
-          <div class="bar-row ${clickable}" ${item.attr || ''}>
+          <div class="bar-row ${clickable}" ${a11yAttrs} ${item.attr || ''}>
             <div class="bar-meta">
               ${item.logoHtml
                 ? `<span class="bar-name-with-logo">${item.logoHtml}<span class="bar-name" title="${escapeHtml(item.label)}">${escapeHtml(item.label)}</span></span>`
@@ -297,8 +445,20 @@ function renderBars(items, unit, colorClass) {
   `;
 }
 
-function renderUpdateHistory() {
-  const upd = store.updates;
+function formatInstansiChangeBadge(ic) {
+  const delta = ic.rowsDelta !== undefined ? ic.rowsDelta : ic.formasi;
+  const sign = delta > 0 ? '+' : '';
+  const prefix = ic.baru ? 'Baru ' : (ic.hilang ? 'Dihapus ' : '');
+  const tagClass = ic.hilang ? 'tag-rose' : (ic.baru ? 'tag-emerald' : '');
+  const kebInfo = ic.kebutuhan != null ? ` · ${ic.kebutuhan > 0 ? '+' : ''}${fmtNum(ic.kebutuhan)} kursi` : '';
+  const instIdx = store.dict?.instansi ? store.dict.instansi.indexOf(ic.instansi) : -1;
+  if (instIdx >= 0) {
+    return `<button type="button" class="tag ${tagClass}" style="cursor:pointer;" data-jump-inst="${instIdx}" title="Lihat formasi ${escapeHtml(ic.instansi)}">${escapeHtml(ic.instansi)} (${prefix}${sign}${fmtNum(delta)}${kebInfo}) →</button>`;
+  }
+  return `<span class="tag ${tagClass}">${escapeHtml(ic.instansi)} (${prefix}${sign}${fmtNum(delta)}${kebInfo})</span>`;
+}
+
+function renderUpdateHistory(upd) {
   if (!upd || !Array.isArray(upd.updates) || !upd.updates.length) return '';
 
   const recent = upd.updates.slice(0, 10);
@@ -310,26 +470,41 @@ function renderUpdateHistory() {
       </div>
       <div class="history-list">
         ${recent.map(u => {
+          if (u.status === 'failed') {
+            return `
+              <div class="history-item">
+                <div>
+                  <div style="font-weight:700;font-size:13px;">${fmtDateTimeID(u.at)}</div>
+                  <div style="font-size:12px;color:var(--rose-text);margin-top:2px;">
+                    Sinkronisasi gagal diambil dari portal sumber (data sebelumnya dipertahankan).
+                  </div>
+                </div>
+                <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                  <span class="tag tag-rose">Gagal</span>
+                </div>
+              </div>
+            `;
+          }
+
           const deltaRows = u.rowsDelta || 0;
           const deltaKeb = u.kebutuhanDelta || 0;
-          const instChanges = Array.isArray(u.instansiChanges) ? u.instansiChanges.slice(0, 4) : [];
+          const instChanges = Array.isArray(u.instansiChanges) ? u.instansiChanges.slice(0, 6) : [];
           return `
             <div class="history-item">
               <div>
                 <div style="font-weight:700;font-size:13px;">${fmtDateTimeID(u.at)}</div>
                 <div style="font-size:12px;color:var(--ink-2);margin-top:2px;">
-                  Total ${fmtNum(u.rows)} formasi · ${fmtNum(u.kebutuhan)} kursi · ${u.instansi} instansi
+                  Total ${fmtNum(u.rows)} formasi · ${fmtNum(u.kebutuhan)} kursi · ${fmtNum(u.instansi)} instansi
                 </div>
                 ${instChanges.length ? `
                   <div class="tag-row" style="margin-top:6px;">
-                    ${instChanges.map(ic => `
-                      <span class="tag">${escapeHtml(ic.instansi)} (${ic.rowsDelta >= 0 ? '+' : ''}${fmtNum(ic.rowsDelta)})</span>
-                    `).join('')}
+                    ${instChanges.map(formatInstansiChangeBadge).join('')}
                   </div>
                 ` : ''}
               </div>
               <div style="display:flex;gap:6px;flex-wrap:wrap;">
-                ${deltaRows !== 0 ? `<span class="tag ${deltaRows > 0 ? 'tag-emerald' : 'tag-rose'} mono">${deltaRows > 0 ? '+' : ''}${fmtNum(deltaRows)} formasi</span>` : '<span class="tag">Stabil</span>'}
+                ${u.status === 'initial' ? '<span class="tag tag-blue">Data Awal</span>' : ''}
+                ${deltaRows !== 0 ? `<span class="tag ${deltaRows > 0 ? 'tag-emerald' : 'tag-rose'} mono">${deltaRows > 0 ? '+' : ''}${fmtNum(deltaRows)} formasi</span>` : (u.status !== 'initial' ? '<span class="tag">Stabil</span>' : '')}
                 ${deltaKeb !== 0 ? `<span class="tag tag-blue mono">${deltaKeb > 0 ? '+' : ''}${fmtNum(deltaKeb)} kursi</span>` : ''}
                 ${u.tahapanChanged ? `<span class="tag tag-amber">Jadwal diperbarui</span>` : ''}
               </div>
@@ -341,58 +516,42 @@ function renderUpdateHistory() {
   `;
 }
 
-function bindAnalitikEvents(root) {
-  root.querySelectorAll('[data-metric]').forEach(btn => {
-    btn.onclick = () => {
-      store.analitik.metric = btn.dataset.metric;
-      renderAnalitik();
-    };
-  });
-
+function bindAnalitikShellEvents(root) {
   const jurIn = root.querySelector('#an-jur-search');
   if (jurIn) {
     jurIn.addEventListener('input', (e) => {
       jurPickerQuery = e.target.value;
-      renderAnalitik();
-      const el = document.getElementById('an-jur-search');
-      if (el) { el.focus(); el.setSelectionRange(jurPickerQuery.length, jurPickerQuery.length); }
+      clearTimeout(jurPickerTimer);
+      jurPickerTimer = setTimeout(() => {
+        renderJurSuggestions(root, store.dict);
+      }, 100);
     });
   }
-  root.querySelectorAll('[data-an-jur]').forEach(btn => {
-    btn.onclick = () => {
-      store.analitik.jurusanIdx = btn.dataset.anJur;
-      jurPickerQuery = '';
-      renderAnalitik();
-    };
-  });
-  root.querySelector('#an-clear-jur')?.addEventListener('click', () => {
-    store.analitik.jurusanIdx = '';
-    renderAnalitik();
-  });
-  root.querySelector('#an-open-jur-exp')?.addEventListener('click', () => {
-    store.jumpToExplorer({ jurusan: [Number(store.analitik.jurusanIdx)] });
-  });
-
-  // Jump-to-explorer clicks
-  root.querySelectorAll('[data-jump-inst]').forEach(el => {
-    el.onclick = () => store.jumpToExplorer({ instansi: el.dataset.jumpInst });
-  });
-  root.querySelectorAll('[data-jump-peng]').forEach(el => {
-    el.onclick = () => store.jumpToExplorer({ pengadaan: el.dataset.jumpPeng });
-  });
-  root.querySelectorAll('[data-jump-jenis]').forEach(el => {
-    el.onclick = () => store.jumpToExplorer({ jenis: el.dataset.jumpJenis });
-  });
-  root.querySelectorAll('[data-jump-gp]').forEach(el => {
-    el.onclick = () => store.jumpToExplorer({ gp: el.dataset.jumpGp });
-  });
-  root.querySelectorAll('[data-jump-q]').forEach(el => {
-    el.onclick = () => store.jumpToExplorer({ q: el.dataset.jumpQ });
-  });
-  root.querySelectorAll('[data-jump-jur]').forEach(el => {
-    el.onclick = () => store.jumpToExplorer({ jurusan: [Number(el.dataset.jumpJur)] });
-  });
 }
 
-  Object.assign(window.CASNHub, { renderAnalitik });
+function bindAnalitikBodyEvents(bodyBox) {
+  const jurFilter = store.analitik.jurusanIdx !== '' ? [Number(store.analitik.jurusanIdx)] : [];
+
+  bindActivate(bodyBox, '[data-jump-inst]', el => store.jumpToExplorer({ instansi: el.dataset.jumpInst, jurusan: jurFilter }));
+  bindActivate(bodyBox, '[data-jump-peng]', el => store.jumpToExplorer({ pengadaan: el.dataset.jumpPeng, jurusan: jurFilter }));
+  bindActivate(bodyBox, '[data-jump-jenis]', el => store.jumpToExplorer({ jenis: el.dataset.jumpJenis, jurusan: jurFilter }));
+  bindActivate(bodyBox, '[data-jump-metode]', el => store.jumpToExplorer({ metode: el.dataset.jumpMetode, jurusan: jurFilter }));
+  bindActivate(bodyBox, '[data-jump-prov]', el => store.jumpToExplorer({ prov: el.dataset.jumpProv, jurusan: jurFilter }));
+  bindActivate(bodyBox, '[data-jump-gp]', el => store.jumpToExplorer({ gp: el.dataset.jumpGp, jurusan: jurFilter }));
+  bindActivate(bodyBox, '[data-jump-q]', el => store.jumpToExplorer({ q: el.dataset.jumpQ, jurusan: jurFilter }));
+  bindActivate(bodyBox, '[data-jump-jur]', el => store.jumpToExplorer({ jurusan: [Number(el.dataset.jumpJur)] }));
+  bindActivate(bodyBox, '[data-jump-sal-min]', el => store.jumpToExplorer({
+    minGaji: el.dataset.jumpSalMin || '',
+    maxGaji: el.dataset.jumpSalMax || '',
+    onlyWithSalary: true,
+    jurusan: jurFilter
+  }));
+}
+
+  Object.assign(window.CASNHub, {
+    SALARY_BUCKETS,
+    computeAnalitikSummary,
+    renderUpdateHistory,
+    renderAnalitik
+  });
 })();

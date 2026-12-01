@@ -10,8 +10,10 @@ Website statis ringan (zero-build, siap deploy langsung ke **GitHub Pages**) unt
 - **Bandingkan (Side-by-Side)**: Bandingkan hingga 4 formasi berdampingan dengan highlight otomatis gaji tertinggi dan kuota kursi terbanyak.
 - **Analitik & Insight Jurusan**: Grafik interaktif distribusi instansi, pengadaan, jenjang, rentang gaji, top jabatan, top jurusan (klik grafik untuk langsung filter di Jelajah), plus log riwayat pembaruan data.
 - **Linimasa + Export Kalender (`.ics`)**: Pantau tahapan rekrutmen dengan indikator status/countdown hari dan unduh jadwal langsung ke Google/Apple/Outlook Calendar.
-- **Favorit + Catatan + Ekspor CSV**: Simpan formasi incaran lengkap dengan catatan pribadi, status kesiapan berkas, dan ekspor ke CSV.
-- **Mode Terang & Gelap + Responsif Mobile**: Navigasi bawah khusus layar ponsel.
+- **Favorit + Catatan + Backup JSON & Ekspor CSV**: Simpan formasi incaran lengkap dengan catatan pribadi, status kesiapan berkas, backup/pulihkan data lintas perangkat (`.json`), dan ekspor ke CSV.
+- **Status Metode Seleksi (Full CAT vs Non-CAT)**: Mendeteksi otomatis seleksi tanpa slot SKB Non-CAT dari jadwal SSCASN serta mendukung kurasi manual per instansi/jabatan di `data/metode-seleksi.js` (aman dari overwrite `sync-data.mjs`).
+- **PWA Offline & Tautan Bagikan**: Dukungan cache offline (`sw.js`) dan sinkronisasi filter/detail ke URL hash agar mudah dibagikan.
+- **Mode Terang & Gelap + Responsif Mobile**: Navigasi bawah khusus layar ponsel dan dukungan navigasi keyboard.
 
 ## Cara Deploy ke GitHub Pages
 
@@ -39,6 +41,14 @@ Workflow `.github/workflows/sync-data.yml` otomatis berjalan setiap **5 jam seka
 Atau jalankan secara manual di lokal (butuh Node.js 18+):
 ```bash
 node scripts/sync-data.mjs
+```
+
+## Pengujian & Validasi Data
+
+Jalankan test otomatis dan validasi skema data lokal:
+```bash
+npm test
+npm run check-data
 ```
 
 ## Menjalankan Secara Lokal
