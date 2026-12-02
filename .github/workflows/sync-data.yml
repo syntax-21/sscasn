@@ -1,0 +1,47 @@
+name: Auto-Sync Data CASN (Setiap 5 Jam)
+
+on:
+  schedule:
+    - cron: '0 */5 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sync-data
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Sync CASN data and logos
+        run: node scripts/sync-data.mjs
+
+      - name: Grab official agency PDF links
+        run: node scripts/sync-pdfs.mjs
+        continue-on-error: true
+
+      - name: Run tests & data validation
+        run: npm test
+
+      - name: Commit and push updated data
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/ assets/logo/
+          if git diff --cached --quiet; then
+            echo "Tidak ada perubahan data."
+            exit 0
+          fi
+          git commit -m "chore(data): auto-sync CASN 2026 data [skip ci]"
+          git push
