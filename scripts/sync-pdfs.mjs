@@ -422,7 +422,28 @@ async function runPool(items, concurrency, worker) {
   return results;
 }
 
+export function mergeGrabbedPdfs(existingPdfs, crawledPdfs, { replace = false, limit = 5 } = {}) {
+  const prev = Array.isArray(existingPdfs) ? existingPdfs : [];
+  const next = Array.isArray(crawledPdfs) ? crawledPdfs : [];
+  if (replace) return next.slice(0, limit);
+  if (next.length === 0) return prev.slice(0, limit);
+
+  // Merge: keep newly crawled PDFs first, then preserve previously verified PDFs that may be temporarily unreachable (e.g. geo-block on CI)
+  const out = [];
+  const seen = new Set();
+  for (const item of [...next, ...prev]) {
+    if (!item || !item.url) continue;
+    const key = getCanonicalFileKey(item.downloadUrl || item.url);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+    if (out.length >= limit) break;
+  }
+  return out;
+}
+
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const replaceMode = process.argv.includes('--replace');
   const ctx = { window: {} };
   vm.runInNewContext(await readFile(portalPath, 'utf8'), ctx);
   const portalsObj = ctx.window.__CASN_PORTALS__;
@@ -457,17 +478,16 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const tLinks = tahapanLinksByName.get(String(entry.name || '').toLowerCase().trim()) || [];
     const { pdfs, blocked, fetchedPages } = await grabPdfsForEntry(entry, tLinks);
 
-    // Preserve previous verified pdfs ONLY when site is unreachable/blocked (not when cleaned out)
-    const finalPdfs = pdfs.length > 0
-      ? pdfs
-      : (blocked && Array.isArray(entry.pdfs) ? entry.pdfs : []);
+    // Never wipe previously verified PDFs when a .go.id server geo-blocks or times out from CI runners
+    const finalPdfs = mergeGrabbedPdfs(entry.pdfs, pdfs, { replace: replaceMode });
+    const preservedOnly = pdfs.length === 0 && finalPdfs.length > 0;
     if (finalPdfs.length > 0) {
       totalWithPdfs++;
       totalPdfLinks += finalPdfs.length;
     }
 
     const tag = finalPdfs.length > 0
-      ? `OK (${finalPdfs.length} PDF/dok)`
+      ? `OK (${finalPdfs.length} PDF/dok${preservedOnly ? ', dipertahankan' : ''})`
       : (blocked ? 'BLOCKED (anti-bot/403)' : 'NONE (belum ada PDF publik)');
     console.log(`  [${entry.short}] ${tag} — ${fetchedPages} halaman diperiksa`);
 
