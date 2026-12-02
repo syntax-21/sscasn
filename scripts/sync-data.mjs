@@ -139,6 +139,15 @@ async function checkLocalData() {
     }
     console.log('OK metode-seleksi.js');
   }
+  const portalPath = resolve(dataDir, 'portal-instansi.js');
+  if (await exists(portalPath)) {
+    vm.runInNewContext(await readFile(portalPath, 'utf8'), ctx);
+    const portals = ctx.window.__CASN_PORTALS__;
+    if (!portals || !Array.isArray(portals.instansi) || portals.instansi.length === 0) {
+      throw new Error('portal-instansi.js: struktur __CASN_PORTALS__.instansi tidak valid');
+    }
+    console.log(`OK portal-instansi.js (${portals.instansi.length} instansi)`);
+  }
   const missingLogos = [];
   for (const rel of formasi?.dict?.instansiLogo || []) {
     const info = resolveLogoInfo(rel);

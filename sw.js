@@ -1,4 +1,4 @@
-const CACHE_NAME = 'casnhub-v8';
+const CACHE_NAME = 'casnhub-v10';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -8,6 +8,7 @@ const SHELL_ASSETS = [
   './js/state.js',
   './js/drawer.js',
   './js/explorer.js',
+  './js/instansi.js',
   './js/analitik.js',
   './js/linimasa.js',
   './js/compare.js',

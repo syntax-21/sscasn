@@ -133,6 +133,86 @@ function normalizeExternalUrl(raw) {
   }
 }
 
+function extractRootGovDomain(rawUrl) {
+  const url = normalizeExternalUrl(rawUrl);
+  if (!url) return '';
+  try {
+    const host = new URL(url).hostname.replace(/^www\./i, '').toLowerCase();
+    if (!host || host === 'drive.google.com' || host === 'bit.ly' || host === 'tinyurl.com') return '';
+    const parts = host.split('.');
+    if (parts.length >= 3 && ['go.id', 'ac.id', 'or.id', 'co.id', 'mil.id'].includes(parts.slice(-2).join('.'))) {
+      return parts.slice(-3).join('.');
+    }
+    return host;
+  } catch {
+    return '';
+  }
+}
+
+function getPdfActionInfo(rawUrl) {
+  const url = normalizeExternalUrl(rawUrl);
+  if (!url) return { kind: 'none', viewUrl: null, directDownloadUrl: null, label: '' };
+
+  // Google Drive single file -> instant direct PDF download + preview
+  const gdFileMatch = url.match(/drive\.google\.com\/file\/d\/([A-Za-z0-9_-]+)/i)
+    || url.match(/drive\.google\.com\/open\?id=([A-Za-z0-9_-]+)/i);
+  if (gdFileMatch) {
+    const id = gdFileMatch[1];
+    return {
+      kind: 'direct_pdf',
+      viewUrl: `https://drive.google.com/file/d/${id}/view`,
+      directDownloadUrl: `https://drive.google.com/uc?export=download&id=${id}`,
+      label: 'Unduh PDF Pengumuman'
+    };
+  }
+
+  // Google Drive folder -> folder pengumuman/PDF
+  if (/drive\.google\.com\/drive\/folders\//i.test(url)) {
+    return {
+      kind: 'drive_folder',
+      viewUrl: url,
+      directDownloadUrl: null,
+      label: 'Folder PDF Resmi'
+    };
+  }
+
+  // Direct PDF or binary download endpoint
+  if (/\.pdf(?:$|[?#])/i.test(url) || /\/download\/\d+/i.test(url) || /\/media\/\d+/i.test(url)) {
+    return {
+      kind: 'direct_pdf',
+      viewUrl: url,
+      directDownloadUrl: url,
+      label: 'Unduh PDF Pengumuman'
+    };
+  }
+
+  // Official announcement page
+  return {
+    kind: 'announcement',
+    viewUrl: url,
+    directDownloadUrl: null,
+    label: 'Pengumuman Resmi 2026'
+  };
+}
+
+function buildPdfSearchUrl(portalUrl, instansiName) {
+  const domain = extractRootGovDomain(portalUrl);
+  const query = domain
+    ? `site:${domain} filetype:pdf (CPNS OR CASN OR PPPK) 2026`
+    : `"${String(instansiName || '').trim()}" filetype:pdf (CPNS OR CASN) 2026`;
+  return 'https://www.google.com/search?q=' + encodeURIComponent(query);
+}
+
+function formatCleanHost(rawUrl) {
+  const url = normalizeExternalUrl(rawUrl);
+  if (!url) return '';
+  try {
+    return new URL(url).hostname.replace(/^www\./i, '');
+  } catch {
+    return '';
+  }
+}
+
 const METODE_META = {
   full_cat: { label: 'Full CAT', shortLabel: 'Full CAT', tagClass: 'tag-emerald' },
   non_cat: { label: 'Ada Non-CAT', shortLabel: 'Non-CAT', tagClass: 'tag-amber' },
@@ -365,6 +445,8 @@ const store = {
   latestUpdateMeta: null,
   reqCategoryByIdx: [],
   metodeConfig: null,
+  portalDirectory: [],
+  portalByInstansi: new Map(),
   meta: null,
   totalKebutuhan: 0,
   jenjangList: [],
@@ -393,6 +475,10 @@ const store = {
     instansi: '',
     status: 'all', // all | live | upcoming | done
     q: ''
+  },
+  instansiDir: {
+    q: '',
+    filter: 'all' // all | active | has_pdf | upcoming
   },
   listeners: new Set(),
 
@@ -668,6 +754,10 @@ function buildHashString() {
     if (l.pengadaan) params.set('peng', l.pengadaan);
     if (l.instansi) params.set('inst', l.instansi);
     if (l.status !== 'all') params.set('st', l.status);
+  } else if (route === 'instansi') {
+    const d = store.instansiDir;
+    if (d.q) params.set('q', d.q);
+    if (d.filter && d.filter !== 'all') params.set('flt', d.filter);
   }
 
   const qs = params.toString();
@@ -691,7 +781,7 @@ function syncHashFromState(push = false) {
 }
 
 function applyHashToState(hashStr = (typeof window !== 'undefined' ? window.location.hash : '')) {
-  const VALID_ROUTES = ['jelajah', 'analitik', 'linimasa', 'bandingkan', 'favorit'];
+  const VALID_ROUTES = ['jelajah', 'instansi', 'analitik', 'linimasa', 'bandingkan', 'favorit'];
   const raw = (hashStr || '#jelajah').replace(/^#/, '');
   const qIdx = raw.indexOf('?');
   const routePart = (qIdx >= 0 ? raw.slice(0, qIdx) : raw).split('/')[0];
@@ -745,6 +835,12 @@ function applyHashToState(hashStr = (typeof window !== 'undefined' ? window.loca
         pengadaan: params.get('peng') || '',
         instansi: params.get('inst') || '',
         status: ['all', 'live', 'upcoming', 'done'].includes(params.get('st')) ? params.get('st') : 'all'
+      };
+      store.drawerId = null;
+    } else if (route === 'instansi' && qIdx >= 0) {
+      store.instansiDir = {
+        q: params.get('q') || '',
+        filter: ['all', 'active', 'has_pdf', 'upcoming'].includes(params.get('flt')) ? params.get('flt') : 'all'
       };
       store.drawerId = null;
     } else {
@@ -1028,9 +1124,12 @@ function resolveMetodeInfo({ row, instansiName, jabatanName, rek, dict }) {
     };
   }
 
+  const portalFallback = store.portalByInstansi?.get(normInstKey(instansiName));
+  const portalLink = portalFallback?.pdfInfo?.viewUrl || portalFallback?.casnUrl || portalFallback?.portalUrl || null;
+
   return {
     ...fallback,
-    sumber: cfgSumber || fallback.sumber
+    sumber: cfgSumber || fallback.sumber || portalLink
   };
 }
 
@@ -1052,7 +1151,8 @@ async function loadAllData() {
     window.__CASN_FORMASI__ ? Promise.resolve(true) : loadDataScript('./data/formasi.js', true),
     window.__CASN_TAHAPAN__ ? Promise.resolve(true) : loadDataScript('./data/tahapan.js', false),
     window.__CASN_UPDATES__ ? Promise.resolve(true) : loadDataScript('./data/updates.js', false),
-    window.__CASN_METODE__ ? Promise.resolve(true) : loadDataScript('./data/metode-seleksi.js', false)
+    window.__CASN_METODE__ ? Promise.resolve(true) : loadDataScript('./data/metode-seleksi.js', false),
+    window.__CASN_PORTALS__ ? Promise.resolve(true) : loadDataScript('./data/portal-instansi.js', false)
   ]);
 
   const data = window.__CASN_FORMASI__;
@@ -1192,6 +1292,8 @@ async function loadAllData() {
   store.totalKebutuhan = totalKeb;
   store.jenjangList = sortJenjangTokens(gpTokenSet);
 
+  buildInstansiDirectory();
+
   store.meta = await loadOptionalMeta({
     fetchedAt: data.fetchedAt,
     rows: store.rows.length,
@@ -1201,6 +1303,192 @@ async function loadAllData() {
   });
 
   store.loaded = true;
+}
+
+function normInstKey(str) {
+  return String(str || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+function collectTahapanLinksForInstansi(instansiName) {
+  const seen = new Set();
+  const docs = [];
+  if (!instansiName) return docs;
+  const target = normInstKey(instansiName);
+  for (const rek of store.tahapan || []) {
+    if (normInstKey(rek.instansi) !== target) continue;
+    for (const s of rek.tahapan || []) {
+      const url = normalizeExternalUrl(s.link);
+      if (!url || seen.has(url)) continue;
+      seen.add(url);
+      docs.push({
+        url,
+        label: s.nama || 'Pengumuman',
+        pengadaan: rek.pengadaan || '',
+        event: rek.event || '',
+        pdf: getPdfActionInfo(url)
+      });
+    }
+  }
+  return docs;
+}
+
+function buildInstansiDirectory() {
+  const dictInst = store.dict?.instansi || [];
+  const dictPeng = store.dict?.pengadaan || [];
+
+  // Aggregate live stats per dict.instansi index
+  const statsByIdx = new Map();
+  for (let i = 0; i < store.rows.length; i++) {
+    const r = store.rows[i];
+    let st = statsByIdx.get(r.i);
+    if (!st) {
+      st = { formasi: 0, kebutuhan: 0, gMin: 0, gMax: 0, pengSet: new Set() };
+      statsByIdx.set(r.i, st);
+    }
+    st.formasi++;
+    st.kebutuhan += r.n || 0;
+    if (r._gMin > 0 && (st.gMin === 0 || r._gMin < st.gMin)) st.gMin = r._gMin;
+    if (r._gMax > st.gMax) st.gMax = r._gMax;
+    if (dictPeng[r.p]) st.pengSet.add(dictPeng[r.p]);
+  }
+
+  const findDictIdx = (entry) => {
+    const candidates = [entry.name, entry.short, ...(entry.aliases || [])].filter(Boolean).map(normInstKey);
+    for (let i = 0; i < dictInst.length; i++) {
+      const k = normInstKey(dictInst[i]);
+      if (candidates.includes(k)) return i;
+    }
+    for (let i = 0; i < dictInst.length; i++) {
+      const k = normInstKey(dictInst[i]);
+      if (candidates.some(c => c.length >= 6 && (k.includes(c) || c.includes(k)))) return i;
+    }
+    return -1;
+  };
+
+  const curated = Array.isArray(window.__CASN_PORTALS__?.instansi) ? window.__CASN_PORTALS__.instansi : [];
+  const matchedDictIndices = new Set();
+  const dir = [];
+
+  const createEntry = (raw, instIdx) => {
+    const officialName = instIdx >= 0 ? dictInst[instIdx] : raw.name;
+    const shortName = raw.short || officialName;
+    const st = instIdx >= 0 ? statsByIdx.get(instIdx) : null;
+    const tahapanDocs = collectTahapanLinksForInstansi(officialName);
+    const metodeSumber = normalizeExternalUrl(store.metodeConfig?.instansi?.[officialName]?.sumber);
+
+    const portalUrl = normalizeExternalUrl(raw.portal);
+    let casnUrl = normalizeExternalUrl(raw.casnUrl);
+    if (casnUrl && portalUrl && casnUrl.replace(/\/+$/, '') === portalUrl.replace(/\/+$/, '')) {
+      casnUrl = null;
+    }
+
+    // Grabbed direct PDFs from data/portal-instansi.js (populated by scripts/sync-pdfs.mjs)
+    const pdfs = [];
+    const seenPdf = new Set();
+    const pushPdf = (item) => {
+      const viewUrl = normalizeExternalUrl(item?.url);
+      const downloadUrl = normalizeExternalUrl(item?.downloadUrl);
+      const key = (downloadUrl || viewUrl || '').replace(/\/+$/, '');
+      if (!viewUrl || !key || seenPdf.has(key)) return;
+      seenPdf.add(key);
+      pdfs.push({
+        title: String(item.title || `Pengumuman CASN 2026 — ${shortName}`).trim(),
+        url: viewUrl,
+        downloadUrl: downloadUrl || null,
+        kind: item.kind === 'drive_folder' ? 'drive_folder' : 'pdf'
+      });
+    };
+    if (Array.isArray(raw.pdfs)) {
+      for (const p of raw.pdfs) pushPdf(p);
+    }
+    // Also merge any direct PDF/Drive links discovered from tahapan.js if not already included
+    for (const d of tahapanDocs) {
+      if (d.pdf.kind === 'direct_pdf' || d.pdf.kind === 'drive_folder') {
+        pushPdf({
+          title: d.label ? `${d.label} (${d.pengadaan || 'CASN 2026'})` : `Pengumuman CASN 2026 — ${shortName}`,
+          url: d.pdf.viewUrl,
+          downloadUrl: d.pdf.directDownloadUrl,
+          kind: d.pdf.kind === 'drive_folder' ? 'drive_folder' : 'pdf'
+        });
+      }
+    }
+
+    const bestTahapanPage = tahapanDocs.find(d => d.pengadaan === 'CPNS' || d.pengadaan === 'PPPK Teknis' || d.pengadaan === 'PPPK Guru')
+      || tahapanDocs[0];
+    const announcementUrl = normalizeExternalUrl(raw.pdfUrl)
+      || bestTahapanPage?.url
+      || (metodeSumber && metodeSumber !== portalUrl ? metodeSumber : null);
+
+    const firstPdf = pdfs[0] || null;
+    const pdfInfo = firstPdf
+      ? {
+          kind: firstPdf.kind === 'drive_folder' ? 'drive_folder' : 'direct_pdf',
+          viewUrl: firstPdf.url,
+          directDownloadUrl: firstPdf.downloadUrl,
+          label: firstPdf.kind === 'drive_folder' ? 'Folder PDF Resmi' : 'Unduh PDF Pengumuman'
+        }
+      : getPdfActionInfo(announcementUrl);
+
+    return {
+      id: normInstKey(officialName).replace(/\s+/g, '-'),
+      instIdx,
+      short: shortName,
+      name: officialName,
+      aliases: raw.aliases || [],
+      portalUrl,
+      portalHost: formatCleanHost(portalUrl),
+      casnUrl,
+      casnHost: formatCleanHost(casnUrl),
+      announcementUrl,
+      pdfs,
+      pdfInfo,
+      tahapanDocs,
+      formasiCount: st?.formasi || 0,
+      kebutuhanCount: st?.kebutuhan || 0,
+      gajiMin: st?.gMin || 0,
+      gajiMax: st?.gMax || 0,
+      pengadaanList: st ? [...st.pengSet] : [],
+      isLatestUpdate: instIdx >= 0 && store.latestUpdatedInstansi.has(instIdx)
+    };
+  };
+
+  for (const item of curated) {
+    const instIdx = findDictIdx(item);
+    if (instIdx >= 0) matchedDictIndices.add(instIdx);
+    dir.push(createEntry(item, instIdx));
+  }
+
+  // Auto-include any newly synced instansi from formasi.js not yet in portal-instansi.js
+  for (let i = 0; i < dictInst.length; i++) {
+    if (matchedDictIndices.has(i)) continue;
+    const name = dictInst[i];
+    const badge = getInstansiBadge(i, name);
+    dir.push(createEntry({ short: badge.abbr, name, aliases: [], portal: '', casnUrl: '', pdfUrl: '' }, i));
+  }
+
+  // Sort: active formasi first (by kebutuhan desc), then portal-ready upcoming instansi alphabetically
+  dir.sort((a, b) => {
+    const aAct = a.formasiCount > 0 ? 1 : 0;
+    const bAct = b.formasiCount > 0 ? 1 : 0;
+    if (aAct !== bAct) return bAct - aAct;
+    if (aAct && b.kebutuhanCount !== a.kebutuhanCount) return b.kebutuhanCount - a.kebutuhanCount;
+    return a.short.localeCompare(b.short, 'id');
+  });
+
+  store.portalDirectory = dir;
+  store.portalByInstansi = new Map();
+  for (const entry of dir) {
+    if (entry.instIdx >= 0) store.portalByInstansi.set(entry.instIdx, entry);
+    store.portalByInstansi.set(normInstKey(entry.name), entry);
+    store.portalByInstansi.set(normInstKey(entry.short), entry);
+  }
+}
+
+function getInstansiPortal(idxOrName) {
+  if (typeof idxOrName === 'number') {
+    return store.portalByInstansi.get(idxOrName) || null;
+  }
+  return store.portalByInstansi.get(normInstKey(idxOrName)) || null;
 }
 
 function rowMatchesBaseFilters(r, f, effUsia, effMinGaji, effMaxGaji, tokens, dict) {
@@ -1405,6 +1693,11 @@ function getGroupedRows(rows, sortMode = store.filters.sort) {
     escapeHtml,
     sanitizeCsvCell,
     normalizeExternalUrl,
+    extractRootGovDomain,
+    getPdfActionInfo,
+    buildPdfSearchUrl,
+    formatCleanHost,
+    getInstansiPortal,
     normalizeMetodeMode,
     METODE_META,
     getRowMetode,

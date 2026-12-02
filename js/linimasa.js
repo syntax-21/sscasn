@@ -5,8 +5,8 @@
 // js/linimasa.js — Procurement Timeline, Live Status/Countdowns, and .ICS Calendar Export
 
   const {
-    store, renderInstansiLogo, escapeHtml, normalizeExternalUrl, getRekMetode, fmtDateID,
-    parseDT, getStageStatus, syncHashFromState, showToast
+    store, renderInstansiLogo, escapeHtml, normalizeExternalUrl, getRekMetode, getInstansiPortal,
+    fmtDateID, parseDT, getStageStatus, syncHashFromState, showToast
   } = window.CASNHub;
 
 let tlSearchTimer = null;
@@ -216,6 +216,7 @@ function renderLinimasaResults(root) {
         const pct = steps.length ? Math.round((doneCount / steps.length) * 100) : 0;
         const instIdx = store.dict.instansi.indexOf(rek.instansi);
         const met = getRekMetode(rek);
+        const portal = getInstansiPortal(instIdx >= 0 ? instIdx : rek.instansi);
 
         const visibleSteps = f.status === 'all'
           ? steps
@@ -239,6 +240,15 @@ function renderLinimasaResults(root) {
               </div>
               <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
                 <span class="mono" style="font-size:12px;color:var(--ink-3);">${doneCount}/${steps.length} selesai (${pct}%)</span>
+                ${portal?.pdfs?.[0] ? `
+                  <a href="${escapeHtml(portal.pdfs[0].downloadUrl || portal.pdfs[0].url)}" target="_blank" rel="noopener noreferrer" class="btn-outline" style="height:32px;font-size:12px;" title="${escapeHtml(portal.pdfs[0].title)}">
+                    ${portal.pdfs[0].kind === 'drive_folder' ? '📁 Folder PDF ↗' : '↓ PDF'}
+                  </a>
+                ` : (portal?.casnUrl || portal?.portalUrl ? `
+                  <a href="${escapeHtml(portal.casnUrl || portal.portalUrl)}" target="_blank" rel="noopener noreferrer" class="btn-outline" style="height:32px;font-size:12px;">
+                    🌐 Portal ↗
+                  </a>
+                ` : '')}
                 ${instIdx >= 0 ? `
                   <button type="button" class="btn-outline" style="height:32px;font-size:12px;" data-tl-jump-inst="${instIdx}">
                     Lihat Formasi →

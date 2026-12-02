@@ -70,9 +70,9 @@ function createMockEnvironment() {
   };
 
   for (const rootId of [
-    'view-jelajah', 'view-analitik', 'view-linimasa', 'view-bandingkan', 'view-favorit',
+    'view-jelajah', 'view-instansi', 'view-analitik', 'view-linimasa', 'view-bandingkan', 'view-favorit',
     'detail-drawer', 'detail-backdrop', 'profile-modal', 'profile-backdrop',
-    'docs-modal', 'docs-backdrop',
+    'docs-modal', 'docs-backdrop', 'print-instansi-sheet',
     'compare-dock', 'toast-container', 'global-loading'
   ]) {
     const el = makeEl(rootId);
@@ -156,9 +156,11 @@ await loadScripts(context, [
   'data/tahapan.js',
   'data/updates.js',
   'data/metode-seleksi.js',
+  'data/portal-instansi.js',
   'js/state.js',
   'js/drawer.js',
   'js/explorer.js',
+  'js/instansi.js',
   'js/analitik.js',
   'js/linimasa.js',
   'js/compare.js'
@@ -593,6 +595,61 @@ await test('nested overlay scroll lock & buildICS link normalization & CSS stack
   assert.ok(m1024, 'Breakpoint 1024px harus ada');
   assert.ok(!m1024[0].includes('cmp-row-lbl'), 'Breakpoint 1024px tidak boleh menimpa sticky cmp-row-lbl di mobile');
   assert.ok(m1024[0].includes('minmax(0, 1fr)'), 'Grid mobile harus memakai minmax(0, 1fr) agar tabel tidak overflow');
+});
+
+await test('direktori portal instansi memuat 25+ portal resmi & tautan PDF langsung (tanpa Google dork)', () => {
+  const dir = hub.store.portalDirectory;
+  assert.ok(dir.length >= 25, `Harus memuat minimal 25 instansi, dapat ${dir.length}`);
+
+  const expectedHosts = [
+    'kehutanan.go.id', 'kemdiktisaintek.go.id', 'casn.kemkes.go.id', 'kemendikdasmen.go.id',
+    'casn.kemenag.go.id', 'bpkp.go.id', 'bgn.go.id', 'kop.go.id', 'kemenkum.go.id',
+    'kemenham.go.id', 'kemenimipas.go.id', 'rekrutmen.mahkamahagung.go.id', 'kejaksaan.go.id',
+    'bps.go.id', 'bappenas.go.id', 'casn.pertanian.go.id', 'kkp.go.id', 'badanpangan.go.id',
+    'rekrutmen.kemenkeu.go.id', 'bpk.go.id', 'kemendukbangga.go.id', 'kemenpppa.go.id',
+    'bssn.go.id', 'kemhan.go.id', 'e-casn.kemlu.go.id'
+  ];
+  const hosts = new Set(dir.map(d => d.portalHost));
+  for (const h of expectedHosts) {
+    assert.ok(hosts.has(h), `Portal resmi ${h} harus terdaftar di portalDirectory`);
+  }
+
+  // Pastikan link PDF langsung berhasil di-grab untuk instansi utama
+  const kemenkeu = hub.getInstansiPortal('Kementerian Keuangan');
+  assert.ok(kemenkeu && kemenkeu.pdfs.length >= 1);
+  assert.ok(kemenkeu.pdfs[0].downloadUrl.includes('drive.google.com/uc?export=download&id='));
+
+  const kemenkes = hub.getInstansiPortal('Kemenkes');
+  assert.ok(kemenkes && kemenkes.pdfs.length >= 3);
+  assert.ok(kemenkes.pdfs[0].url.endsWith('.pdf'));
+
+  const bpkp = hub.getInstansiPortal('BPKP');
+  assert.ok(bpkp && bpkp.pdfs.length >= 3 && bpkp.pdfs[0].url.endsWith('.pdf'));
+
+  const bps = hub.getInstansiPortal('BPS');
+  assert.ok(bps && bps.pdfs.length >= 3 && bps.pdfs[0].url.endsWith('.pdf'));
+
+  const kementan = hub.getInstansiPortal('Kementan');
+  assert.ok(kementan && kementan.pdfs.length >= 2 && kementan.pdfs[0].url.endsWith('.pdf'));
+
+  // Render halaman Instansi & pastikan tidak menggunakan tautan Google dork
+  hub.renderInstansiView();
+  const instHtml = document.getElementById('inst-results-region').innerHTML;
+  assert.ok(instHtml.includes('Pengumuman_Pengadaan_CPNS_2026.pdf'));
+  assert.ok(instHtml.includes('↓ PDF'));
+  assert.ok(!instHtml.includes('google.com/search'), 'Tombol PDF tidak boleh mengarah ke pencarian Google');
+
+  const printHtml = hub.buildInstansiSummaryPrintHtml(kemenkeu);
+  assert.ok(printHtml.includes('Kementerian Keuangan') && printHtml.includes('Daftar Jabatan Utama'));
+
+  // Drawer juga menampilkan daftar PDF langsung tanpa Google dork
+  const kemenkeuRow = hub.store.rows.find(r => r.i === kemenkeu.instIdx);
+  hub.openDetailDrawer(kemenkeuRow.id, { updateHash: false });
+  const drawerHtml = document.getElementById('detail-drawer').innerHTML;
+  assert.ok(drawerHtml.includes('Portal Resmi &amp; PDF Pengumuman'));
+  assert.ok(drawerHtml.includes('drive.google.com/uc?export=download&amp;id='));
+  assert.ok(!drawerHtml.includes('google.com/search'));
+  hub.closeDetailDrawer({ updateHash: false });
 });
 
 console.log(`\nTotal: ${passed} passed, ${failed} failed`);

@@ -6,7 +6,7 @@
 
   const {
     store, PROVINCES, DOC_CATEGORIES, stripHtmlTags, renderInstansiLogo, escapeHtml,
-    normalizeExternalUrl, getRowMetode, fmtNum, fmtSalaryFull, fmtDateID,
+    normalizeExternalUrl, getRowMetode, getInstansiPortal, fmtNum, fmtSalaryFull, fmtDateID,
     getStageStatus, getRelatedTahapan, syncHashFromState, syncBodyScrollLock,
     copyTextToClipboard, showToast, activateFocusTrap, releaseFocusTrap
   } = window.CASNHub;
@@ -111,8 +111,9 @@ function renderDetailDrawer() {
   const groupRows = store.rowsByGroup?.get(`${r.i}:${r.j}`) || [];
   const otherLocs = groupRows.filter(x => x.id !== r.id);
 
-  // Related jadwal tahapan & metode seleksi
+  // Related jadwal tahapan, portal resmi & metode seleksi
   const relatedRek = getRelatedTahapan(r);
+  const portal = getInstansiPortal(r.i) || getInstansiPortal(inst);
   const metode = getRowMetode(r);
   const now = new Date();
 
@@ -156,6 +157,52 @@ function renderDetailDrawer() {
           <div class="drawer-kpi-val" style="font-size:13.5px;">${escapeHtml(r.gp || 'Sesuai kualifikasi')}</div>
         </div>
       </div>
+
+      ${portal ? `
+        <div class="drawer-section">
+          <h3>
+            <span>Portal Resmi &amp; PDF Pengumuman</span>
+            <a href="#instansi" id="drw-open-instansi" style="color:var(--accent-text);font-size:11.5px;text-transform:none;">Semua instansi →</a>
+          </h3>
+          <div class="jobdesc-box" style="display:flex;flex-direction:column;gap:8px;">
+            ${portal.pdfs && portal.pdfs.length ? `
+              <div class="pdf-direct-list">
+                ${portal.pdfs.slice(0, 3).map(doc => `
+                  <div class="pdf-direct-item">
+                    <a href="${escapeHtml(doc.url)}" target="_blank" rel="noopener noreferrer" class="pdf-direct-link" title="${escapeHtml(doc.title)}">
+                      <span class="pdf-direct-icon" aria-hidden="true">${doc.kind === 'drive_folder' ? '📁' : '📄'}</span>
+                      <span class="pdf-direct-title">${escapeHtml(doc.title)}</span>
+                    </a>
+                    ${doc.downloadUrl ? `
+                      <a href="${escapeHtml(doc.downloadUrl)}" target="_blank" rel="noopener noreferrer" class="pdf-dl-pill">↓ PDF</a>
+                    ` : `
+                      <a href="${escapeHtml(doc.url)}" target="_blank" rel="noopener noreferrer" class="pdf-dl-pill">Buka ↗</a>
+                    `}
+                  </div>
+                `).join('')}
+              </div>
+            ` : (portal.announcementUrl ? `
+              <div>
+                <a href="${escapeHtml(portal.announcementUrl)}" target="_blank" rel="noopener noreferrer" class="btn-primary-sm inst-btn">
+                  📄 Buka Pengumuman 2026 ↗
+                </a>
+              </div>
+            ` : '')}
+            <div style="display:flex;flex-wrap:wrap;gap:6px;">
+              ${portal.portalUrl ? `
+                <a href="${escapeHtml(portal.portalUrl)}" target="_blank" rel="noopener noreferrer" class="inst-portal-chip">
+                  🌐 ${escapeHtml(portal.portalHost || 'Website Resmi')} ↗
+                </a>
+              ` : ''}
+              ${portal.casnUrl ? `
+                <a href="${escapeHtml(portal.casnUrl)}" target="_blank" rel="noopener noreferrer" class="inst-portal-chip">
+                  Portal CASN (${escapeHtml(portal.casnHost)}) ↗
+                </a>
+              ` : ''}
+            </div>
+          </div>
+        </div>
+      ` : ''}
 
       <div class="drawer-section">
         <h3>
@@ -339,6 +386,11 @@ function renderDetailDrawer() {
     try { window.print(); } catch { cleanup(); }
   };
   drawer.querySelector('#drw-open-docs')?.addEventListener('click', openDocsModal);
+  drawer.querySelector('#drw-open-instansi')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    closeDetailDrawer({ updateHash: false });
+    window.location.hash = '#instansi';
+  });
   drawer.querySelector('#drw-see-all-locs')?.addEventListener('click', () => {
     closeDetailDrawer({ updateHash: false });
     store.jumpToExplorer({ instansi: String(r.i), q: jab, viewMode: 'cards' });

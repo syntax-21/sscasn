@@ -6,12 +6,13 @@
 
   const { store, DOC_CATEGORIES, loadAllData, escapeHtml, fmtDateTimeID, applyHashToState } = window.CASNHub;
   const { renderExplorer, openProfileModal, closeProfileModal, setMobileFilterOpen } = window.CASNHub;
+  const { renderInstansiView } = window.CASNHub;
   const { openDetailDrawer, closeDetailDrawer, refreshDrawerIfOpen, openDocsModal, closeDocsModal } = window.CASNHub;
   const { renderAnalitik } = window.CASNHub;
   const { renderLinimasa } = window.CASNHub;
   const { renderCompareView, renderFavoritesView, renderCompareDock } = window.CASNHub;
 
-const ROUTES = ['jelajah', 'analitik', 'linimasa', 'bandingkan', 'favorit'];
+const ROUTES = ['jelajah', 'instansi', 'analitik', 'linimasa', 'bandingkan', 'favorit'];
 let pendingScrollId = null;
 
 function updateTopbarUI() {
@@ -74,6 +75,7 @@ function renderActiveRoute() {
 
   switch (store.route) {
     case 'jelajah': renderExplorer(); break;
+    case 'instansi': renderInstansiView(); break;
     case 'analitik': renderAnalitik(); break;
     case 'linimasa': renderLinimasa(); break;
     case 'bandingkan': renderCompareView(); break;
