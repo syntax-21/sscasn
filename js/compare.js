@@ -115,6 +115,7 @@ function renderCompareView() {
       </div>
     </div>
 
+    <p class="mobile-scroll-hint">← Geser tabel ke samping untuk melihat semua formasi →</p>
     <div class="compare-table-wrap">
       <table class="compare-table">
         <thead>
@@ -326,13 +327,13 @@ function renderFavoritesView() {
 
     <div class="timeline-controls" style="margin-bottom:14px;">
       <input type="search" id="fav-q" class="input-control" value="${escapeHtml(favSearchQuery)}" placeholder="Cari di favorit atau catatan pribadi…">
-      <select id="fav-sort" class="select-control" style="max-width:240px;">
+      <select id="fav-sort" class="select-control fav-sort-sel">
         <option value="saved" ${favSortMode === 'saved' ? 'selected' : ''}>Urutan disimpan</option>
         <option value="checklist" ${favSortMode === 'checklist' ? 'selected' : ''}>Kesiapan berkas tertinggi</option>
         <option value="salary_desc" ${favSortMode === 'salary_desc' ? 'selected' : ''}>Gaji tertinggi</option>
         <option value="name_asc" ${favSortMode === 'name_asc' ? 'selected' : ''}>Jabatan A–Z</option>
       </select>
-      <button type="button" class="btn-outline" id="fav-clear-all" style="max-width:150px;color:var(--rose-text);">Hapus Semua</button>
+      <button type="button" class="btn-outline fav-clear-btn" id="fav-clear-all" style="color:var(--rose-text);">Hapus Semua</button>
     </div>
 
     ${items.length === 0 ? `

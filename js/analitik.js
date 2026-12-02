@@ -134,7 +134,7 @@ function renderAnalitik() {
         <div id="an-head"></div>
         <div class="chart-card" style="margin-bottom:16px;padding:14px 16px;">
           <div style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;">
-            <div style="flex:1;min-width:240px;">
+            <div style="flex:1;min-width:min(240px,100%);">
               <label class="filter-label" for="an-jur-search" style="margin-bottom:4px;">Analisis khusus jurusanmu (opsional)</label>
               <input type="text" id="an-jur-search" class="input-control" value="${escapeHtml(jurPickerQuery)}" placeholder="Ketik jurusan (cth: S-1 Akuntansi, S-1 Teknik Informatika)…">
             </div>

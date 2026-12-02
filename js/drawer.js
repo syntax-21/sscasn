@@ -153,7 +153,7 @@ function renderDetailDrawer() {
           <span class="tag ${metode.tagClass}">${escapeHtml(metode.label)}</span>
         </h3>
         <div class="jobdesc-box" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
-          <span style="flex:1;min-width:200px;">${escapeHtml(metode.catatan)}</span>
+          <span style="flex:1;min-width:min(200px,100%);">${escapeHtml(metode.catatan)}</span>
           ${metode.sumber ? `<a href="${escapeHtml(metode.sumber)}" target="_blank" rel="noopener noreferrer" class="btn-outline" style="height:28px;font-size:12px;">Pengumuman Resmi ↗</a>` : ''}
         </div>
       </div>

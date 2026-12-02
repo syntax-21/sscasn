@@ -22,9 +22,13 @@ function setMobileFilterOpen(open) {
   const sidebar = document.getElementById('filter-sidebar');
   const backdrop = document.getElementById('filter-backdrop');
   const closeBtn = document.getElementById('btn-close-mob-filter');
+  const drawer = document.getElementById('detail-drawer');
   if (sidebar) sidebar.classList.toggle('mobile-open', open);
   if (backdrop) backdrop.hidden = !open;
   if (closeBtn) closeBtn.style.display = open ? 'inline-flex' : 'none';
+  if (!drawer || drawer.hidden) {
+    document.body.style.overflow = open ? 'hidden' : '';
+  }
 }
 
 function renderExplorer() {
@@ -128,9 +132,9 @@ function renderSidebarMarkup(dict, f) {
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
         Filter Formasi
       </h2>
-      <div style="display:flex;gap:4px;align-items:center;">
+      <div style="display:flex;gap:6px;align-items:center;">
         <button type="button" class="btn-ghost" id="btn-reset-filters" style="color:var(--accent-text);">Reset</button>
-        <button type="button" class="btn-ghost" id="btn-close-mob-filter" style="display:none;">Tutup</button>
+        <button type="button" class="btn-primary-sm" id="btn-close-mob-filter" style="display:none;height:30px;padding:0 10px;font-size:12px;">Selesai</button>
       </div>
     </div>
 
