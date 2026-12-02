@@ -45,8 +45,9 @@ function buildICS(events) {
 
     const uidKey = ev.rekrutmenId ? `${ev.rekrutmenId}-${i}-${dtStart}` : `${slugifyId(ev.instansi)}-${i}-${dtStart}`;
     const summary = escapeIcsText(`${ev.nama} — ${ev.instansi}`);
+    const linkUrl = normalizeExternalUrl(ev.link);
     const descParts = [`${ev.event || ''} (${ev.pengadaan || ''})`.trim()];
-    if (ev.link) descParts.push(`Pengumuman: ${ev.link}`);
+    if (linkUrl) descParts.push(`Pengumuman: ${linkUrl}`);
     const desc = escapeIcsText(descParts.join('\n'));
 
     lines.push(
@@ -56,7 +57,7 @@ function buildICS(events) {
       `DTEND:${dtEnd}`,
       `SUMMARY:${summary}`,
       `DESCRIPTION:${desc}`,
-      ...(ev.link ? [`URL:${ev.link}`] : []),
+      ...(linkUrl ? [`URL:${linkUrl}`] : []),
       'BEGIN:VALARM',
       'ACTION:DISPLAY',
       'TRIGGER:-P1D',

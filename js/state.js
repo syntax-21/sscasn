@@ -93,7 +93,7 @@ function renderInstansiLogo(idxOrName, size = 34) {
   if (rawPath) {
     const fname = String(rawPath).split('?')[0].split('#')[0].split('/').pop();
     if (fname) {
-      return `<span class="inst-logo-tile" style="width:${size}px;height:${size}px;border-radius:${radius}px;"><img src="./assets/logo/${escapeHtml(fname)}" alt="${escapeHtml(name)}" loading="lazy" onerror="this.style.display='none';this.nextElementSibling.hidden=false;"><span class="inst-mono" hidden style="width:100%;height:100%;font-size:${fontSize}px;border-radius:${radius - 2}px;background:${badge.color}">${escapeHtml(badge.abbr)}</span></span>`;
+      return `<span class="inst-logo-tile" style="width:${size}px;height:${size}px;border-radius:${radius}px;"><img src="./assets/logo/${escapeHtml(fname)}" alt="${escapeHtml(name)}" loading="lazy" onerror="this.style.display='none';this.parentElement.classList.add('logo-fallback');this.nextElementSibling.hidden=false;"><span class="inst-mono" hidden style="width:100%;height:100%;font-size:${fontSize}px;border-radius:${radius}px;background:${badge.color}">${escapeHtml(badge.abbr)}</span></span>`;
     }
   }
 
@@ -531,6 +531,9 @@ const store = {
     this.drawerId = null;
     syncHashFromState(true);
     this.notify('filters');
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+    }
   },
 
   exportUserBackup() {
@@ -751,6 +754,46 @@ function applyHashToState(hashStr = (typeof window !== 'undefined' ? window.loca
     isApplyingHash = false;
   }
   return route;
+}
+
+function syncBodyScrollLock() {
+  if (typeof document === 'undefined' || !document.body) return;
+  const drawer = document.getElementById('detail-drawer');
+  const profileModal = document.getElementById('profile-modal');
+  const docsModal = document.getElementById('docs-modal');
+  const sidebar = document.getElementById('filter-sidebar');
+  const anyOpen = Boolean(
+    (drawer && !drawer.hidden) ||
+    (profileModal && !profileModal.hidden) ||
+    (docsModal && !docsModal.hidden) ||
+    (sidebar && typeof sidebar.classList?.contains === 'function' && sidebar.classList.contains('mobile-open'))
+  );
+  document.body.style.overflow = anyOpen ? 'hidden' : '';
+}
+
+async function copyTextToClipboard(text) {
+  if (typeof navigator !== 'undefined' && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {}
+  }
+  if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-9999px';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      const ok = typeof document.execCommand === 'function' && document.execCommand('copy');
+      ta.remove();
+      if (ok) return true;
+    } catch {}
+  }
+  return false;
 }
 
 function showToast(msg) {
@@ -1382,6 +1425,8 @@ function getGroupedRows(rows, sortMode = store.filters.sort) {
     buildHashString,
     syncHashFromState,
     applyHashToState,
+    syncBodyScrollLock,
+    copyTextToClipboard,
     showToast,
     activateFocusTrap,
     releaseFocusTrap,

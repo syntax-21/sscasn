@@ -4,7 +4,7 @@
 
 // js/app.js — Entry point, Hash Router, Theme Controller, Global Shortcuts, PWA Registration
 
-  const { store, DOC_CATEGORIES, loadAllData, fmtDateTimeID, applyHashToState } = window.CASNHub;
+  const { store, DOC_CATEGORIES, loadAllData, escapeHtml, fmtDateTimeID, applyHashToState } = window.CASNHub;
   const { renderExplorer, openProfileModal, closeProfileModal, setMobileFilterOpen } = window.CASNHub;
   const { openDetailDrawer, closeDetailDrawer, refreshDrawerIfOpen, openDocsModal, closeDocsModal } = window.CASNHub;
   const { renderAnalitik } = window.CASNHub;
@@ -12,6 +12,7 @@
   const { renderCompareView, renderFavoritesView, renderCompareDock } = window.CASNHub;
 
 const ROUTES = ['jelajah', 'analitik', 'linimasa', 'bandingkan', 'favorit'];
+let pendingScrollId = null;
 
 function updateTopbarUI() {
   document.querySelectorAll('[data-route]').forEach(el => {
@@ -89,11 +90,15 @@ function syncDrawerFromHash() {
 }
 
 function initChromeEvents() {
-  // Theme switcher
+  // Theme switcher (disable transient transitions during swap to avoid white button flash)
   document.getElementById('btn-theme')?.addEventListener('click', () => {
-    const isDark = document.documentElement.dataset.theme === 'dark';
+    const root = document.documentElement;
+    const isDark = root.dataset.theme === 'dark';
     const next = isDark ? 'light' : 'dark';
-    document.documentElement.dataset.theme = next;
+    root.classList.add('theme-switching');
+    root.dataset.theme = next;
+    void root.offsetHeight;
+    root.classList.remove('theme-switching');
     try { localStorage.setItem('casnhub:theme', next); } catch {}
   });
 
@@ -109,21 +114,25 @@ function initChromeEvents() {
   // Footer history jump
   document.getElementById('footer-history-link')?.addEventListener('click', (e) => {
     e.preventDefault();
-    if (store.route !== 'analitik') {
+    if (store.route === 'analitik') {
+      document.getElementById('riwayat')?.scrollIntoView({ behavior: 'smooth' });
+    } else {
+      pendingScrollId = 'riwayat';
       window.location.hash = '#analitik';
     }
-    requestAnimationFrame(() => {
-      document.getElementById('riwayat')?.scrollIntoView({ behavior: 'smooth' });
-    });
   });
 
-  // Global keyboard shortcuts
+  // Global keyboard shortcuts (Escape closes topmost overlay only)
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      setMobileFilterOpen(false);
-      closeDetailDrawer();
-      closeProfileModal();
-      closeDocsModal();
+      const docsModal = document.getElementById('docs-modal');
+      if (docsModal && !docsModal.hidden) { closeDocsModal(); return; }
+      const profileModal = document.getElementById('profile-modal');
+      if (profileModal && !profileModal.hidden) { closeProfileModal(); return; }
+      const sidebar = document.getElementById('filter-sidebar');
+      if (sidebar && sidebar.classList.contains('mobile-open')) { setMobileFilterOpen(false); return; }
+      const detailDrawer = document.getElementById('detail-drawer');
+      if (detailDrawer && !detailDrawer.hidden) { closeDetailDrawer(); return; }
       return;
     }
     if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
@@ -136,10 +145,19 @@ function initChromeEvents() {
   window.addEventListener('hashchange', () => {
     const prevRoute = store.route;
     applyHashToState(window.location.hash);
+    if (prevRoute !== store.route) {
+      setMobileFilterOpen(false);
+    }
     renderActiveRoute();
     syncDrawerFromHash();
-    if (prevRoute !== store.route) {
-      window.scrollTo({ top: 0 });
+    if (pendingScrollId) {
+      const targetId = pendingScrollId;
+      pendingScrollId = null;
+      requestAnimationFrame(() => {
+        document.getElementById(targetId)?.scrollIntoView({ behavior: 'smooth' });
+      });
+    } else if (prevRoute !== store.route) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
     }
   });
 
@@ -180,7 +198,7 @@ async function boot() {
       loader.innerHTML = `
         <div class="empty-state" style="max-width:460px;">
           <h3>Gagal memuat data formasi</h3>
-          <p>${err.message}. Pastikan file di folder <code>data/</code> tersedia.</p>
+          <p>${escapeHtml(err.message)}. Pastikan file di folder <code>data/</code> tersedia.</p>
         </div>
       `;
     }

@@ -7,11 +7,12 @@
   const {
     store, PROVINCES, DOC_CATEGORIES, stripHtmlTags, renderInstansiLogo, escapeHtml,
     normalizeExternalUrl, getRowMetode, fmtNum, fmtSalaryFull, fmtDateID,
-    getStageStatus, getRelatedTahapan, syncHashFromState, showToast,
-    activateFocusTrap, releaseFocusTrap
+    getStageStatus, getRelatedTahapan, syncHashFromState, syncBodyScrollLock,
+    copyTextToClipboard, showToast, activateFocusTrap, releaseFocusTrap
   } = window.CASNHub;
 
 let currentDrawerId = null;
+let lastRenderedDrawerId = null;
 
 function openDetailDrawer(id, { updateHash = true } = {}) {
   const row = store.rowMap.get(id);
@@ -25,7 +26,7 @@ function openDetailDrawer(id, { updateHash = true } = {}) {
   store.drawerId = id;
   backdrop.hidden = false;
   drawer.hidden = false;
-  document.body.style.overflow = 'hidden';
+  syncBodyScrollLock();
   if (updateHash && store.route === 'jelajah') syncHashFromState();
   renderDetailDrawer();
   if (wasClosed) activateFocusTrap(drawer);
@@ -36,14 +37,16 @@ function closeDetailDrawer({ updateHash = true } = {}) {
   const backdrop = document.getElementById('detail-backdrop');
   if (!drawer || drawer.hidden) {
     currentDrawerId = null;
+    lastRenderedDrawerId = null;
     store.drawerId = null;
     return;
   }
   currentDrawerId = null;
+  lastRenderedDrawerId = null;
   store.drawerId = null;
   if (backdrop) backdrop.hidden = true;
   drawer.hidden = true;
-  document.body.style.overflow = '';
+  syncBodyScrollLock();
   releaseFocusTrap(drawer);
   if (updateHash && store.route === 'jelajah') syncHashFromState();
 }
@@ -57,6 +60,13 @@ function renderDetailDrawer() {
   const drawer = document.getElementById('detail-drawer');
   const r = store.rowMap.get(currentDrawerId);
   if (!drawer || !r) return;
+
+  const isSameRow = lastRenderedDrawerId === r.id;
+  const prevScrollTop = isSameRow ? (drawer.querySelector('.drawer-body')?.scrollTop || 0) : 0;
+  const focusedReqIdx = isSameRow && document.activeElement?.dataset?.reqIdx != null
+    ? document.activeElement.dataset.reqIdx
+    : null;
+  lastRenderedDrawerId = r.id;
 
   const dict = store.dict;
   const inst = dict.instansi[r.i] || '—';
@@ -288,7 +298,8 @@ function renderDetailDrawer() {
     window.location.hash = '#linimasa';
   });
   drawer.querySelector('#drw-copy').onclick = async () => {
-    const shareUrl = `${window.location.origin === 'null' ? '' : window.location.origin}${window.location.pathname}#jelajah?id=${encodeURIComponent(r.id)}`;
+    const base = window.location.href.split('#')[0];
+    const shareUrl = `${base}#jelajah?id=${encodeURIComponent(r.id)}`;
     const summary = [
       `Formasi CASN 2026 — ${jab}`,
       `Instansi: ${inst}`,
@@ -300,27 +311,32 @@ function renderDetailDrawer() {
       `Tautan Formasi: ${shareUrl}`,
       `Portal Resmi: https://sscasn.bkn.go.id/`
     ].join('\n');
-    try {
-      await navigator.clipboard.writeText(summary);
-      showToast('Ringkasan formasi disalin ke clipboard ✓');
-    } catch {
-      showToast('Gagal menyalin otomatis');
-    }
+    const ok = await copyTextToClipboard(summary);
+    showToast(ok ? 'Ringkasan formasi disalin ke clipboard ✓' : 'Gagal menyalin otomatis');
   };
   drawer.querySelector('#drw-share').onclick = async () => {
     const base = window.location.href.split('#')[0];
     const url = `${base}#jelajah?id=${encodeURIComponent(r.id)}`;
-    try {
-      await navigator.clipboard.writeText(url);
-      showToast('Tautan formasi disalin ✓');
-    } catch {
-      showToast('Gagal menyalin tautan');
-    }
+    const ok = await copyTextToClipboard(url);
+    showToast(ok ? 'Tautan formasi disalin ✓' : 'Gagal menyalin tautan');
   };
   drawer.querySelector('#drw-print').onclick = () => {
-    document.body.classList.add('printing-drawer');
-    try { window.print(); } catch {}
-    setTimeout(() => document.body.classList.remove('printing-drawer'), 300);
+    const cleanup = () => document.body?.classList?.remove('printing-drawer');
+    window.addEventListener('afterprint', cleanup, { once: true });
+    if (typeof window.matchMedia === 'function') {
+      const mql = window.matchMedia('print');
+      if (mql && typeof mql.addEventListener === 'function') {
+        const onChange = (ev) => {
+          if (!ev.matches) {
+            cleanup();
+            mql.removeEventListener('change', onChange);
+          }
+        };
+        mql.addEventListener('change', onChange);
+      }
+    }
+    document.body?.classList?.add('printing-drawer');
+    try { window.print(); } catch { cleanup(); }
   };
   drawer.querySelector('#drw-open-docs')?.addEventListener('click', openDocsModal);
   drawer.querySelector('#drw-see-all-locs')?.addEventListener('click', () => {
@@ -335,6 +351,12 @@ function renderDetailDrawer() {
       store.toggleChecklist(r.id, Number(cb.dataset.reqIdx));
     });
   });
+
+  const nextBody = drawer.querySelector('.drawer-body');
+  if (nextBody && prevScrollTop > 0) nextBody.scrollTop = prevScrollTop;
+  if (focusedReqIdx != null) {
+    drawer.querySelector(`input[data-req-idx="${focusedReqIdx}"]`)?.focus({ preventScroll: true });
+  }
 }
 
 /* =========================================================
@@ -346,6 +368,7 @@ function openDocsModal() {
   if (!modal || !backdrop) return;
   backdrop.hidden = false;
   modal.hidden = false;
+  syncBodyScrollLock();
   renderDocsModal();
   activateFocusTrap(modal);
 }
@@ -356,6 +379,7 @@ function closeDocsModal() {
   if (backdrop) backdrop.hidden = true;
   if (modal && !modal.hidden) {
     modal.hidden = true;
+    syncBodyScrollLock();
     releaseFocusTrap(modal);
   }
 }
@@ -368,6 +392,8 @@ function refreshDocsModalIfOpen() {
 function renderDocsModal() {
   const modal = document.getElementById('docs-modal');
   if (!modal) return;
+  const prevScrollTop = modal.querySelector('.modal-body')?.scrollTop || 0;
+  const focusedCat = document.activeElement?.dataset?.docCat || null;
   const doneCount = store.globalDocs.size;
 
   modal.innerHTML = `
@@ -411,6 +437,12 @@ function renderDocsModal() {
       store.toggleGlobalDoc(cb.dataset.docCat);
     });
   });
+
+  const nextBody = modal.querySelector('.modal-body');
+  if (nextBody && prevScrollTop > 0) nextBody.scrollTop = prevScrollTop;
+  if (focusedCat) {
+    modal.querySelector(`input[data-doc-cat="${focusedCat}"]`)?.focus({ preventScroll: true });
+  }
 }
 
   Object.assign(window.CASNHub, { openDetailDrawer, closeDetailDrawer, refreshDrawerIfOpen, openDocsModal, closeDocsModal });

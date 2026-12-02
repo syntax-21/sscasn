@@ -1,4 +1,4 @@
-const CACHE_NAME = 'casnhub-v6';
+const CACHE_NAME = 'casnhub-v8';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -46,7 +46,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => caches.match(req))
+        .catch(() => caches.match(req).then((r) => r || Response.error()))
     );
     return;
   }
@@ -62,7 +62,7 @@ self.addEventListener('fetch', (event) => {
           }
           return res;
         })
-        .catch(() => cached);
+        .catch(() => cached || Response.error());
       return cached || fetchPromise;
     })
   );

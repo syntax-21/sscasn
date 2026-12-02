@@ -17,6 +17,7 @@ function createMockEnvironment() {
 
   const makeEl = (id = '') => {
     let html = '';
+    const classes = new Set();
     const el = {
       id,
       hidden: false,
@@ -27,7 +28,16 @@ function createMockEnvironment() {
       isConnected: true,
       dataset: {},
       style: {},
-      classList: { toggle() {}, add() {}, remove() {} },
+      classList: {
+        toggle(c, force) {
+          if (force === undefined) {
+            if (classes.has(c)) classes.delete(c); else classes.add(c);
+          } else if (force) classes.add(c); else classes.delete(c);
+        },
+        add(c) { classes.add(c); },
+        remove(c) { classes.delete(c); },
+        contains(c) { return classes.has(c); }
+      },
       setAttribute() {},
       removeAttribute() {},
       addEventListener() {},
@@ -65,12 +75,23 @@ function createMockEnvironment() {
     'docs-modal', 'docs-backdrop',
     'compare-dock', 'toast-container', 'global-loading'
   ]) {
-    makeEl(rootId);
+    const el = makeEl(rootId);
+    if (['detail-drawer', 'detail-backdrop', 'profile-modal', 'profile-backdrop', 'docs-modal', 'docs-backdrop'].includes(rootId)) {
+      el.hidden = true;
+    }
   }
 
+  const bodyClasses = new Set();
   const document = {
     activeElement: null,
-    body: { style: {} },
+    body: {
+      style: {},
+      classList: {
+        add(c) { bodyClasses.add(c); },
+        remove(c) { bodyClasses.delete(c); },
+        contains(c) { return bodyClasses.has(c); }
+      }
+    },
     head: { appendChild() {} },
     documentElement: { dataset: {} },
     getElementById(id) { return byId.get(id) || makeEl(id); },
@@ -530,6 +551,48 @@ await test('seluruh modul UI (Explorer, Grouped, Drawer, DocsModal, Analitik, Li
 
   hub.renderFavoritesView();
   assert.ok(document.getElementById('view-favorit').innerHTML.includes('Dompet Berkas'));
+});
+
+await test('nested overlay scroll lock & buildICS link normalization & CSS stacking checks', async () => {
+  const row = hub.store.rows[0];
+  hub.openDetailDrawer(row.id, { updateHash: false });
+  assert.equal(document.body.style.overflow, 'hidden');
+  hub.openDocsModal();
+  assert.equal(document.body.style.overflow, 'hidden');
+  hub.closeDocsModal();
+  assert.equal(document.body.style.overflow, 'hidden', 'Body scroll lock harus tetap aktif saat drawer masih terbuka');
+  hub.closeDetailDrawer({ updateHash: false });
+  assert.equal(document.body.style.overflow, '', 'Body scroll lock harus dilepas saat semua overlay tertutup');
+
+  const icsBadLink = hub.buildICS([{
+    rekrutmenId: 'r-1',
+    instansi: 'Test Instansi',
+    event: 'CASN 2026',
+    pengadaan: 'CPNS',
+    nama: 'Pendaftaran',
+    mulai: '2026-09-01 00:00:00',
+    akhir: '2026-09-10 23:59:00',
+    link: '-'
+  }]);
+  assert.ok(!icsBadLink.includes('URL:-'), 'Placeholder link "-" tidak boleh masuk ke ICS');
+
+  const icsDomainLink = hub.buildICS([{
+    rekrutmenId: 'r-2',
+    instansi: 'Test Instansi',
+    event: 'CASN 2026',
+    pengadaan: 'CPNS',
+    nama: 'Pendaftaran',
+    mulai: '2026-09-01 00:00:00',
+    akhir: '2026-09-10 23:59:00',
+    link: 'casn.bkn.go.id'
+  }]);
+  assert.ok(icsDomainLink.includes('URL:https://casn.bkn.go.id/'), 'Link domain tanpa protokol harus dinormalisasi ke https');
+
+  const css = await readFile(resolve(rootDir, 'css/style.css'), 'utf8');
+  const m1024 = css.match(/@media\s*\(max-width:\s*1024px\)\s*\{[\s\S]*?\n\}/);
+  assert.ok(m1024, 'Breakpoint 1024px harus ada');
+  assert.ok(!m1024[0].includes('cmp-row-lbl'), 'Breakpoint 1024px tidak boleh menimpa sticky cmp-row-lbl di mobile');
+  assert.ok(m1024[0].includes('minmax(0, 1fr)'), 'Grid mobile harus memakai minmax(0, 1fr) agar tabel tidak overflow');
 });
 
 console.log(`\nTotal: ${passed} passed, ${failed} failed`);

@@ -7,13 +7,14 @@
   const {
     store, PROVINCES, METODE_META, getRowMetode, renderInstansiLogo, escapeHtml, fmtNum,
     fmtSalaryRange, fmtRpShort, fmtDateTimeID, getFilteredRowsWithMeta, getGroupedRows,
-    getEffectiveFilters, syncHashFromState, showToast,
+    getEffectiveFilters, syncHashFromState, syncBodyScrollLock, showToast,
     activateFocusTrap, releaseFocusTrap, bindActivate
   } = window.CASNHub;
   const { openDetailDrawer } = window.CASNHub;
 
 let searchTimer = null;
 let jurSearchTimer = null;
+let numInputTimer = null;
 let mobileFilterOpen = false;
 let jurFilterQuery = '';
 
@@ -22,13 +23,10 @@ function setMobileFilterOpen(open) {
   const sidebar = document.getElementById('filter-sidebar');
   const backdrop = document.getElementById('filter-backdrop');
   const closeBtn = document.getElementById('btn-close-mob-filter');
-  const drawer = document.getElementById('detail-drawer');
   if (sidebar) sidebar.classList.toggle('mobile-open', open);
   if (backdrop) backdrop.hidden = !open;
   if (closeBtn) closeBtn.style.display = open ? 'inline-flex' : 'none';
-  if (!drawer || drawer.hidden) {
-    document.body.style.overflow = open ? 'hidden' : '';
-  }
+  syncBodyScrollLock();
 }
 
 function renderExplorer() {
@@ -93,7 +91,7 @@ function mountExplorerShell(root, dict, f) {
             </div>
             <button type="button" class="btn-mobile-filter" id="btn-mobile-filter">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"/></svg>
-              <span>Filter</span>
+              <span id="mob-filter-label">Filter</span>
             </button>
           </div>
 
@@ -139,8 +137,8 @@ function renderSidebarMarkup(dict, f) {
     </div>
 
     <div class="filter-group">
-      <label class="filter-label" for="flt-pengadaan">Jenis Pengadaan</label>
-      <div class="pill-toggle-group" id="flt-pengadaan">
+      <span class="filter-label" id="lbl-pengadaan">Jenis Pengadaan</span>
+      <div class="pill-toggle-group" id="flt-pengadaan" role="group" aria-labelledby="lbl-pengadaan">
         <button type="button" class="pill-opt ${f.pengadaan === '' ? 'active' : ''}" data-p="">Semua</button>
         ${dict.pengadaan.map((p, i) => `
           <button type="button" class="pill-opt ${f.pengadaan === String(i) ? 'active' : ''}" data-p="${i}">${escapeHtml(p)}</button>
@@ -328,7 +326,7 @@ function renderSidebarJurusanRegion(root, dict, f) {
   const selBox = root.querySelector('#flt-jur-selected');
   if (selBox) {
     selBox.innerHTML = f.jurusan.length ? `
-      <div class="tag-row" style="margin-top:6px;">
+      <div class="tag-row selected-jur-scroll" style="margin-top:6px;">
         ${f.jurusan.map(jIdx => `
           <button type="button" class="tag tag-blue" style="cursor:pointer;" data-rem-jur="${jIdx}">${escapeHtml(dict.jurusan[jIdx])} ×</button>
         `).join('')}
@@ -391,8 +389,36 @@ function renderSidebarJurusanRegion(root, dict, f) {
   }
 }
 
+function countActiveSidebarFilters(f) {
+  let n = 0;
+  if (f.pengadaan !== '') n++;
+  if (f.instansi !== '') n++;
+  if (f.prov !== '') n++;
+  if (f.kab !== '') n++;
+  if (f.gp !== '') n++;
+  if (f.jenis !== '') n++;
+  if (f.event !== '') n++;
+  if (f.usia !== '') n++;
+  if (f.minGaji !== '') n++;
+  if (f.maxGaji !== '') n++;
+  if (f.strMode !== 'all') n++;
+  if (f.toeflMode !== 'all') n++;
+  if (f.onlyWithSalary) n++;
+  if (f.onlyLatestUpdate) n++;
+  if (f.includeNoJur) n++;
+  if (f.metode && f.metode !== 'all') n++;
+  n += (f.jurusan?.length || 0);
+  return n;
+}
+
 function renderExplorerDynamicParts(root, dict, f) {
   renderSidebarJurusanRegion(root, dict, f);
+
+  const mobLbl = root.querySelector('#mob-filter-label');
+  if (mobLbl) {
+    const activeCnt = countActiveSidebarFilters(f);
+    mobLbl.textContent = activeCnt > 0 ? `Filter (${activeCnt})` : 'Filter';
+  }
 
   const bannerBox = root.querySelector('#exp-profile-banner');
   if (bannerBox) {
@@ -863,20 +889,48 @@ function bindShellStaticEvents(root) {
     f().includeNoJur = e.target.checked; f().page = 1; applyFilterChange(root);
   });
 
-  root.querySelector('#flt-usia')?.addEventListener('change', (e) => {
-    f().usia = e.target.value.trim(); f().page = 1; applyFilterChange(root);
-  });
-  root.querySelector('#flt-gaji')?.addEventListener('change', (e) => {
-    const v = parseFloat(e.target.value);
+  const applyUsia = (raw) => {
+    f().usia = raw.trim(); f().page = 1; applyFilterChange(root);
+  };
+  const applyMinGaji = (raw) => {
+    const v = parseFloat(raw);
     f().minGaji = !Number.isNaN(v) && v > 0 ? String(Math.round(v * 1_000_000)) : '';
     f().page = 1;
     applyFilterChange(root);
-  });
-  root.querySelector('#flt-max-gaji')?.addEventListener('change', (e) => {
-    const v = parseFloat(e.target.value);
+  };
+  const applyMaxGaji = (raw) => {
+    const v = parseFloat(raw);
     f().maxGaji = !Number.isNaN(v) && v > 0 ? String(Math.round(v * 1_000_000)) : '';
     f().page = 1;
     applyFilterChange(root);
+  };
+
+  root.querySelector('#flt-usia')?.addEventListener('change', (e) => {
+    clearTimeout(numInputTimer);
+    applyUsia(e.target.value);
+  });
+  root.querySelector('#flt-usia')?.addEventListener('input', (e) => {
+    const val = e.target.value;
+    clearTimeout(numInputTimer);
+    numInputTimer = setTimeout(() => applyUsia(val), 280);
+  });
+  root.querySelector('#flt-gaji')?.addEventListener('change', (e) => {
+    clearTimeout(numInputTimer);
+    applyMinGaji(e.target.value);
+  });
+  root.querySelector('#flt-gaji')?.addEventListener('input', (e) => {
+    const val = e.target.value;
+    clearTimeout(numInputTimer);
+    numInputTimer = setTimeout(() => applyMinGaji(val), 280);
+  });
+  root.querySelector('#flt-max-gaji')?.addEventListener('change', (e) => {
+    clearTimeout(numInputTimer);
+    applyMaxGaji(e.target.value);
+  });
+  root.querySelector('#flt-max-gaji')?.addEventListener('input', (e) => {
+    const val = e.target.value;
+    clearTimeout(numInputTimer);
+    numInputTimer = setTimeout(() => applyMaxGaji(val), 280);
   });
   root.querySelectorAll('#flt-str button').forEach(btn => {
     btn.addEventListener('click', () => {
@@ -947,7 +1001,9 @@ function bindResultsEvents(root, resultsBox, f) {
   });
   resultsBox.querySelectorAll('.view-switcher button').forEach(btn => {
     btn.addEventListener('click', () => {
+      if (f.viewMode === btn.dataset.view) return;
       f.viewMode = btn.dataset.view;
+      f.page = 1;
       applyFilterChange(root);
     });
   });
@@ -1009,6 +1065,7 @@ function openProfileModal() {
   modalJurQuery = '';
   backdrop.hidden = false;
   modal.hidden = false;
+  syncBodyScrollLock();
   renderProfileModal();
   activateFocusTrap(modal);
 }
@@ -1019,6 +1076,7 @@ function closeProfileModal() {
   if (backdrop) backdrop.hidden = true;
   if (modal && !modal.hidden) {
     modal.hidden = true;
+    syncBodyScrollLock();
     releaseFocusTrap(modal);
   }
 }
@@ -1032,7 +1090,7 @@ function renderProfileJurusanPart(modal, dict) {
   const selWrap = modal.querySelector('#pm-jur-selected');
   if (selWrap) {
     selWrap.innerHTML = draftProfile.jurusan.length ? `
-      <div class="tag-row" style="margin-top:8px;align-items:center;">
+      <div class="tag-row selected-jur-scroll" style="margin-top:8px;align-items:center;">
         ${draftProfile.jurusan.map(idx => `
           <button type="button" class="tag tag-emerald" style="cursor:pointer;" data-pm-rem="${idx}">${escapeHtml(dict.jurusan[idx])} ×</button>
         `).join('')}

@@ -27,9 +27,11 @@ function renderCompareDock() {
   }
   dock.hidden = false;
   dock.innerHTML = `
-    <span>${count}/4 formasi siap dibandingkan</span>
-    <a href="#bandingkan" class="dock-go">Bandingkan sekarang →</a>
-    <button type="button" class="dock-clear" id="dock-clear-btn">Hapus</button>
+    <span class="dock-label">${count}/4 siap dibandingkan</span>
+    <div class="dock-actions">
+      <a href="#bandingkan" class="dock-go">Bandingkan →</a>
+      <button type="button" class="dock-clear" id="dock-clear-btn">Hapus</button>
+    </div>
   `;
   dock.querySelector('#dock-clear-btn').onclick = () => store.clearCompare();
 }
