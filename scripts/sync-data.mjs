@@ -75,7 +75,12 @@ async function exists(p) {
 
 function findTahapanLink(tahapanObj, instansiName) {
   const reks = Array.isArray(tahapanObj?.rekrutmen) ? tahapanObj.rekrutmen : [];
-  const matches = reks.filter(r => r.instansi === instansiName);
+  const matches = reks
+    .filter(r => r.instansi === instansiName)
+    .sort((a, b) => {
+      const rank = (x) => x.pengadaan === 'CPNS' ? 0 : (String(x.pengadaan || '').startsWith('PPPK') ? 1 : 2);
+      return rank(a) - rank(b);
+    });
   for (const rek of matches) {
     const pendaft = (rek.tahapan || []).find(s => s.nama === 'Pendaftaran' && s.link && s.link.trim() && s.link.trim() !== '-');
     if (pendaft) {
@@ -147,6 +152,15 @@ async function checkLocalData() {
       throw new Error('portal-instansi.js: struktur __CASN_PORTALS__.instansi tidak valid');
     }
     console.log(`OK portal-instansi.js (${portals.instansi.length} instansi)`);
+  }
+  const pelamarPath = resolve(dataDir, 'pelamar-bkn.js');
+  if (await exists(pelamarPath)) {
+    vm.runInNewContext(await readFile(pelamarPath, 'utf8'), ctx);
+    const pel = ctx.window.__CASN_PELAMAR__;
+    if (!pel || typeof pel !== 'object' || !pel.instansi || typeof pel.instansi !== 'object') {
+      throw new Error('pelamar-bkn.js: struktur __CASN_PELAMAR__.instansi tidak valid');
+    }
+    console.log(`OK pelamar-bkn.js (${Object.keys(pel.instansi).length} instansi, ${pel.totalPelamar} pelamar)`);
   }
   const missingLogos = [];
   for (const rel of formasi?.dict?.instansiLogo || []) {

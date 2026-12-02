@@ -5,11 +5,14 @@
 // js/linimasa.js — Procurement Timeline, Live Status/Countdowns, and .ICS Calendar Export
 
   const {
-    store, renderInstansiLogo, escapeHtml, normalizeExternalUrl, getRekMetode, getInstansiPortal,
+    store, SKD_PASSING_GRADE, SSCASN_FILE_LIMITS, JADWAL_RESMI_BKN,
+    renderInstansiLogo, escapeHtml, normalizeExternalUrl, getRekMetode, getInstansiPortal,
     fmtDateID, parseDT, getStageStatus, syncHashFromState, showToast
   } = window.CASNHub;
 
 let tlSearchTimer = null;
+let activeGuideTab = 'skd';
+let guideOpen = true;
 
 function formatIcsDate(str) {
   const d = parseDT(str);
@@ -103,6 +106,141 @@ function getFilteredLinimasa(list, f, now) {
   });
 }
 
+function renderPanduanResmiCard() {
+  const skd = SKD_PASSING_GRADE;
+  const files = SSCASN_FILE_LIMITS || [];
+  const jad = JADWAL_RESMI_BKN;
+
+  let bodyHtml = '';
+  if (activeGuideTab === 'skd' && skd) {
+    bodyHtml = `
+      <div class="guide-grid-2">
+        <div>
+          <div class="guide-subhead">Komposisi Soal &amp; Ambang Batas Umum (${skd.totalSoal} soal · ${skd.durasi})</div>
+          <div class="table-wrap" style="box-shadow:none;">
+            <table class="data-table guide-table">
+              <thead>
+                <tr>
+                  <th>Materi</th>
+                  <th>Soal</th>
+                  <th>Skor Maks</th>
+                  <th>NAB Umum</th>
+                  <th>Bobot</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${skd.materi.map(m => `
+                  <tr>
+                    <td><strong>${escapeHtml(m.kode)}</strong> <span style="color:var(--ink-3);font-size:11.5px;">${escapeHtml(m.nama)}</span></td>
+                    <td class="mono">${m.soal}</td>
+                    <td class="mono">${m.skorMaks}</td>
+                    <td class="mono" style="font-weight:700;color:var(--emerald-text);">${m.ambangUmum}</td>
+                    <td style="font-size:12px;color:var(--ink-2);">${escapeHtml(m.bobot)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div class="guide-side-col">
+          <div class="guide-subhead">Ambang Batas per Jalur Kebutuhan</div>
+          <div class="guide-jalur-list">
+            ${skd.jalur.map(j => `
+              <div class="guide-jalur-item">
+                <strong>${escapeHtml(j.nama)}</strong>
+                <span class="mono">${escapeHtml(j.syarat)}</span>
+              </div>
+            `).join('')}
+          </div>
+          <div class="guide-footnote">
+            <strong>Integrasi Akhir:</strong> ${escapeHtml(skd.integrasi)}<br>
+            <strong>SKD 2024:</strong> ${escapeHtml(skd.skd2024)}<br>
+            <span style="color:var(--ink-3);">Dasar: ${escapeHtml(skd.dasarHukum)}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  } else if (activeGuideTab === 'berkas') {
+    bodyHtml = `
+      <div class="guide-subhead">Panduan Umum Format &amp; Batas Ukuran Unggah SSCASN (cek juga lampiran masing-masing instansi)</div>
+      <div class="table-wrap" style="box-shadow:none;">
+        <table class="data-table guide-table">
+          <thead>
+            <tr>
+              <th>Dokumen</th>
+              <th>Format</th>
+              <th>Maks. Ukuran</th>
+              <th>Catatan Penting</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${files.map(fl => `
+              <tr>
+                <td><strong>${escapeHtml(fl.dokumen)}</strong></td>
+                <td><span class="tag tag-blue mono">${escapeHtml(fl.format)}</span></td>
+                <td class="mono" style="font-weight:700;">${escapeHtml(fl.maks)}</td>
+                <td style="font-size:12px;color:var(--ink-2);">${escapeHtml(fl.catatan)}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    `;
+  } else if (jad) {
+    bodyHtml = `
+      <div class="guide-subhead">Acuan Jadwal Nasional CPNS 2026 — ${escapeHtml(jad.nomorSurat)}</div>
+      <div class="guide-jadwal-grid">
+        ${jad.items.map((it, i) => `
+          <div class="guide-jadwal-item">
+            <span class="guide-jadwal-num mono">${i + 1}</span>
+            <div>
+              <div style="font-weight:700;font-size:12.5px;">${escapeHtml(it.tahap)}</div>
+              <div class="mono" style="font-size:11.5px;color:var(--accent-text);margin-top:2px;">${escapeHtml(it.tanggal)}</div>
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+
+  return `
+    <section class="guide-card" id="tl-panduan-resmi" aria-label="Panduan Resmi CPNS 2026">
+      <div class="guide-card-head">
+        <div class="guide-head-left">
+          <h2>Panduan Resmi CPNS 2026</h2>
+          <span class="tag tag-emerald">Data Resmi PANRB &amp; BKN</span>
+        </div>
+        <div class="guide-head-right">
+          <div class="pill-toggle-group" role="tablist" aria-label="Tab panduan resmi">
+            <button type="button" class="pill-opt ${activeGuideTab === 'skd' ? 'active' : ''}" data-guide-tab="skd" role="tab" aria-selected="${activeGuideTab === 'skd'}">Ambang Batas SKD</button>
+            <button type="button" class="pill-opt ${activeGuideTab === 'berkas' ? 'active' : ''}" data-guide-tab="berkas" role="tab" aria-selected="${activeGuideTab === 'berkas'}">Batas Berkas SSCASN</button>
+            <button type="button" class="pill-opt ${activeGuideTab === 'jadwal' ? 'active' : ''}" data-guide-tab="jadwal" role="tab" aria-selected="${activeGuideTab === 'jadwal'}">Jadwal BKN 7758</button>
+          </div>
+          <button type="button" class="btn-ghost" id="btn-toggle-guide" style="font-size:12px;">${guideOpen ? 'Sembunyikan' : 'Tampilkan'}</button>
+        </div>
+      </div>
+      ${guideOpen ? `<div class="guide-card-body">${bodyHtml}</div>` : ''}
+    </section>
+  `;
+}
+
+function mountGuideRegion(root) {
+  const host = root.querySelector('#tl-guide-region');
+  if (!host) return;
+  host.innerHTML = renderPanduanResmiCard();
+  host.querySelectorAll('[data-guide-tab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      activeGuideTab = btn.dataset.guideTab;
+      guideOpen = true;
+      mountGuideRegion(root);
+    });
+  });
+  host.querySelector('#btn-toggle-guide')?.addEventListener('click', () => {
+    guideOpen = !guideOpen;
+    mountGuideRegion(root);
+  });
+}
+
 function renderLinimasa() {
   const root = document.getElementById('view-linimasa');
   if (!root || !store.loaded) return;
@@ -119,8 +257,8 @@ function renderLinimasa() {
       <div id="tl-shell">
         <div class="section-header">
           <div>
-            <h1>Linimasa Pengadaan CASN 2026</h1>
-            <p>Pantau jadwal tahapan per seleksi &amp; instansi. Unduh langsung ke kalender HP/laptop (.ics) dengan pengingat H-1.</p>
+            <h1>Linimasa &amp; Panduan CASN 2026</h1>
+            <p>Pantau jadwal tahapan per seleksi &amp; instansi, cek ambang batas SKD &amp; berkas resmi, serta ekspor kalender (.ics).</p>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
             <button type="button" class="btn-outline" id="tl-export-all-ics" style="height:36px;">
@@ -132,6 +270,8 @@ function renderLinimasa() {
             </div>
           </div>
         </div>
+
+        <div id="tl-guide-region"></div>
 
         <div class="timeline-controls">
           <input type="search" id="tl-q" class="input-control" value="${escapeHtml(f.q)}" placeholder="Cari instansi atau tahapan…">
@@ -163,6 +303,7 @@ function renderLinimasa() {
     syncLinimasaControls(root, f);
   }
 
+  mountGuideRegion(root);
   renderLinimasaResults(root);
 }
 

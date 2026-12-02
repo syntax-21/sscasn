@@ -158,6 +158,7 @@ await loadScripts(context, [
   'data/updates.js',
   'data/metode-seleksi.js',
   'data/portal-instansi.js',
+  'data/pelamar-bkn.js',
   'js/state.js',
   'js/drawer.js',
   'js/explorer.js',
@@ -657,6 +658,98 @@ await test('direktori portal instansi memuat 25+ portal resmi & tautan PDF langs
   assert.ok(drawerHtml.includes('drive.google.com/uc?export=download&amp;id='));
   assert.ok(!drawerHtml.includes('google.com/search'));
   hub.closeDetailDrawer({ updateHash: false });
+});
+
+await test('data pelamar BKN, kurasi SKB PDF 2026, filter baru, UI baru, & jadwal sync 4 jam', async () => {
+  // 1. Validasi data pelamar BKN (@BKNgoid)
+  const pel = window.__CASN_PELAMAR__;
+  assert.ok(pel && pel.instansi, 'window.__CASN_PELAMAR__ harus termuat');
+  const entries = Object.values(pel.instansi);
+  assert.equal(entries.length, 22, 'Infografis CPNS BKN harus memuat 22 instansi');
+  const sumPel = entries.reduce((a, b) => a + b.pelamar, 0);
+  const sumSub = entries.reduce((a, b) => a + b.submit, 0);
+  assert.equal(sumPel, pel.totalPelamar, 'Total pelamar harus sama persis dengan penjumlahan 22 instansi');
+  assert.equal(sumSub, pel.totalSubmit, 'Total submit harus sama persis dengan penjumlahan 22 instansi');
+
+  const kemenhutIdx = hub.store.dict.instansi.indexOf('Kementerian Kehutanan');
+  const pelKemenhut = hub.getInstansiPelamar(kemenhutIdx);
+  assert.ok(pelKemenhut && pelKemenhut.pelamar === 54657 && pelKemenhut.rasio > 0);
+  assert.equal(hub.getInstansiPelamar('Kementerian Sosial'), null, 'Kemensos PPPK tidak termasuk infografis CPNS BKN');
+
+  // 2. Validasi kurasi SKB dari PDF 2026 (termasuk mixed Kemenkes & Kemendikdasmen)
+  const kemenkesIdx = hub.store.dict.instansi.indexOf('Kementerian Kesehatan');
+  const dokterRow = hub.store.rows.find(r => r.i === kemenkesIdx && /dokter/i.test(hub.store.dict.jabatan[r.j]));
+  const nakesRow = hub.store.rows.find(r => r.i === kemenkesIdx && !/dokter/i.test(hub.store.dict.jabatan[r.j]));
+  assert.equal(hub.getRowMetode(dokterRow).mode, 'non_cat', 'Kemenkes Tenaga Medis (Dokter) punya SKB tambahan Portofolio & Wawancara');
+  assert.equal(hub.getRowMetode(nakesRow).mode, 'full_cat', 'Kemenkes Tenaga Kesehatan adalah Full CAT BKN 100%');
+
+  const kmdmIdx = hub.store.dict.instansi.indexOf('Kementerian Pendidikan Dasar dan Menengah');
+  const guruRow = hub.store.rows.find(r => r.i === kmdmIdx && /guru/i.test(hub.store.dict.jabatan[r.j]));
+  const nonGuruRow = hub.store.rows.find(r => r.i === kmdmIdx && !/guru/i.test(hub.store.dict.jabatan[r.j]));
+  assert.equal(hub.getRowMetode(guruRow).mode, 'non_cat', 'Kemendikdasmen JF Guru punya Praktik Mengajar & Bahasa Inggris');
+  assert.equal(hub.getRowMetode(nonGuruRow).mode, 'unknown', 'Kemendikdasmen Non-Guru tidak boleh ditebak sebagai Full CAT');
+
+  const bpkpIdx = hub.store.dict.instansi.indexOf('Badan Pengawasan Keuangan dan Pembangunan');
+  const bpkpSt = hub.getInstansiStats(bpkpIdx);
+  assert.equal(bpkpSt.metode.mode, 'non_cat');
+  assert.ok(bpkpSt.metode.nomorPengumuman.includes('PENG-2'), 'Nomor pengumuman resmi BPKP harus terisi');
+  assert.ok(bpkpSt.metode.skbItems.length >= 3, 'Rincian bobot SKB BPKP harus terisi');
+
+  // 3. Validasi filter instCat, onlyDisabilitas, includePusat, & URL hash round-trip
+  hub.store.filters = { ...hub.defaultFilters(), instCat: 'lembaga' };
+  const lemRows = hub.getFilteredRows();
+  assert.ok(lemRows.length > 0 && lemRows.every(r => r._instCat === 'lembaga'));
+
+  hub.store.filters = { ...hub.defaultFilters(), onlyDisabilitas: true };
+  const disRows = hub.getFilteredRows();
+  assert.equal(disRows.length, hub.store.disabilitasStats.formasi);
+  assert.ok(disRows.length > 0 && disRows.every(r => r._isDisabilitas));
+
+  hub.store.filters = { ...hub.defaultFilters(), prov: '10', includePusat: false };
+  const jktOnly = hub.getFilteredRows();
+  hub.store.filters = { ...hub.defaultFilters(), prov: '10', includePusat: true };
+  const jktPlusPusat = hub.getFilteredRows();
+  assert.ok(jktPlusPusat.length > jktOnly.length, 'includePusat harus menambahkan unit pusat/nasional saat filter provinsi aktif');
+
+  hub.store.route = 'jelajah';
+  hub.store.filters = { ...hub.defaultFilters(), instCat: 'kementerian', onlyDisabilitas: true, prov: '10', includePusat: true };
+  const hash = hub.buildHashString();
+  assert.ok(hash.includes('icat=kementerian') && hash.includes('dis=1') && hash.includes('pusat=1'));
+  hub.store.filters = hub.defaultFilters();
+  hub.applyHashToState(hash);
+  assert.equal(hub.store.filters.instCat, 'kementerian');
+  assert.equal(hub.store.filters.onlyDisabilitas, true);
+  assert.equal(hub.store.filters.includePusat, true);
+
+  // 4. Lencana syarat penting (_reqBadges) dari persyaratan SSCASN valid
+  const hasAnyBadges = hub.store.rows.some(r => Array.isArray(r._reqBadges) && r._reqBadges.length > 0);
+  assert.ok(hasAnyBadges, 'Harus ada formasi dengan lencana syarat penting dari dict.persyaratan');
+
+  // 5. Render UI baru (Carousel, Ringkasan Instansi, Panduan SKD, Analitik Persaingan) & sidebar tanpa #flt-metode
+  hub.store.filters = { ...hub.defaultFilters(), instansi: String(bpkpIdx) };
+  hub.renderExplorer();
+  const expHtml = document.getElementById('view-jelajah').innerHTML;
+  assert.ok(!expHtml.includes('id="flt-metode"'), 'Sidebar tidak boleh memunculkan kembali filter #flt-metode');
+  assert.ok(document.getElementById('exp-instansi-bar').innerHTML.includes('inst-carousel-track'));
+  const sumHtml = document.getElementById('exp-instansi-summary').innerHTML;
+  assert.ok(sumHtml.includes('KP.00.01/PENG-2/SU/02/2026') && sumHtml.includes('Psikotes') && sumHtml.includes('pelamar'));
+
+  hub.renderLinimasa();
+  const guideHtml = document.getElementById('tl-guide-region').innerHTML;
+  assert.ok(guideHtml.includes('Panduan Resmi CPNS 2026') && guideHtml.includes('TWK') && guideHtml.includes('166'));
+
+  hub.renderAnalitik();
+  const anHtml = document.getElementById('an-body').innerHTML;
+  assert.ok(anHtml.includes('Pelamar, Submit &amp; Rasio Persaingan CPNS 2026') && anHtml.includes('297.061'));
+
+  // 6. Sinkronisasi GitHub Actions 4 jam sekali & nama workflow cocok dengan deploy.yml
+  const syncYml = await readFile(resolve(rootDir, '.github/workflows/sync-data.yml'), 'utf8');
+  const deployYml = await readFile(resolve(rootDir, '.github/workflows/deploy.yml'), 'utf8');
+  assert.ok(syncYml.includes("cron: '15 */4 * * *'"), 'sync-data.yml harus dijadwalkan setiap 4 jam');
+  const wfNameMatch = syncYml.match(/^name:\s*(.+)$/m);
+  assert.ok(wfNameMatch && deployYml.includes(wfNameMatch[1].trim()), 'Nama workflow di deploy.yml harus cocok dengan sync-data.yml');
+
+  hub.store.filters = hub.defaultFilters();
 });
 
 console.log(`\nTotal: ${passed} passed, ${failed} failed`);

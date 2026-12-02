@@ -497,6 +497,12 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     };
   });
 
+  const changed = JSON.stringify(updatedList) !== JSON.stringify(portalsObj.instansi);
+  if (!changed) {
+    console.log(`\nTidak ada perubahan tautan PDF (${totalWithPdfs}/${updatedList.length} instansi, total ${totalPdfLinks} tautan). File dipertahankan.`);
+    process.exit(0);
+  }
+
   const header = '// data/portal-instansi.js — Direktori Portal Resmi & Tautan PDF Pengumuman Instansi CASN 2026\n'
     + '// Diperbarui otomatis oleh scripts/sync-pdfs.mjs tanpa menimpa portal resmi yang sudah dikurasi.\n';
   const payload = {

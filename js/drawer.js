@@ -6,7 +6,7 @@
 
   const {
     store, PROVINCES, DOC_CATEGORIES, stripHtmlTags, renderInstansiLogo, escapeHtml,
-    normalizeExternalUrl, getRowMetode, getInstansiPortal, fmtNum, fmtSalaryFull, fmtDateID,
+    normalizeExternalUrl, getRowMetode, getInstansiPortal, getInstansiPelamar, fmtNum, fmtSalaryFull, fmtDateID,
     getStageStatus, getRelatedTahapan, syncHashFromState, syncBodyScrollLock,
     copyTextToClipboard, showToast, activateFocusTrap, releaseFocusTrap
   } = window.CASNHub;
@@ -111,11 +111,49 @@ function renderDetailDrawer() {
   const groupRows = store.rowsByGroup?.get(`${r.i}:${r.j}`) || [];
   const otherLocs = groupRows.filter(x => x.id !== r.id);
 
-  // Related jadwal tahapan, portal resmi & metode seleksi
+  // Related jadwal tahapan, portal resmi, pelamar BKN & metode seleksi
   const relatedRek = getRelatedTahapan(r);
   const portal = getInstansiPortal(r.i) || getInstansiPortal(inst);
+  const pelamar = getInstansiPelamar(r.i);
   const metode = getRowMetode(r);
   const now = new Date();
+
+  const renderDrawerSkbDetails = () => {
+    if (metode.skbGroups && metode.skbGroups.length) {
+      return `
+        <div class="skb-groups" style="margin-top:8px;">
+          ${metode.skbGroups.map(grp => `
+            <div class="skb-group-block">
+              <div class="skb-group-title">${escapeHtml(grp.label)}</div>
+              <div class="skb-pill-list">
+                ${(grp.items || []).map(it => `
+                  <span class="skb-item-pill ${it.menggugurkan ? 'is-gugur' : ''}">
+                    <strong>${escapeHtml(it.nama)}</strong>
+                    <span class="mono">${escapeHtml(it.bobot)}</span>
+                    ${it.menggugurkan ? `<span class="skb-gugur-tag">Menggugurkan</span>` : ''}
+                  </span>
+                `).join('')}
+              </div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+    }
+    if (metode.skbItems && metode.skbItems.length) {
+      return `
+        <div class="skb-pill-list" style="margin-top:8px;">
+          ${metode.skbItems.map(it => `
+            <span class="skb-item-pill ${it.menggugurkan ? 'is-gugur' : ''}" title="${escapeHtml(it.catatan || '')}">
+              <strong>${escapeHtml(it.nama)}</strong>
+              <span class="mono">${escapeHtml(it.bobot)}</span>
+              ${it.menggugurkan ? `<span class="skb-gugur-tag">Menggugurkan</span>` : ''}
+            </span>
+          `).join('')}
+        </div>
+      `;
+    }
+    return '';
+  };
 
   drawer.innerHTML = `
     <div class="drawer-header">
@@ -157,6 +195,30 @@ function renderDetailDrawer() {
           <div class="drawer-kpi-val" style="font-size:13.5px;">${escapeHtml(r.gp || 'Sesuai kualifikasi')}</div>
         </div>
       </div>
+
+      ${pelamar ? `
+        <div class="drawer-pelamar-box">
+          <div class="drawer-pelamar-top">
+            <span class="drawer-pelamar-title">Statistik Pelamar Instansi (CPNS 2026)</span>
+            <span class="drawer-pelamar-src">${escapeHtml(pelamar.source)} · ${escapeHtml(pelamar.asOfLabel)}</span>
+          </div>
+          <div class="drawer-pelamar-nums">
+            <span><strong>${fmtNum(pelamar.pelamar)}</strong> pelamar</span>
+            <span>·</span>
+            <span><strong>${fmtNum(pelamar.submit)}</strong> submit (${pelamar.submitPct}%)</span>
+            ${pelamar.rasio != null ? `<span>·</span><span>Rata-rata <strong>${pelamar.rasio.toFixed(2).replace('.', ',')}</strong> pelamar/kursi</span>` : ''}
+          </div>
+        </div>
+      ` : ''}
+
+      ${r._reqBadges && r._reqBadges.length ? `
+        <div class="drawer-section">
+          <h3>Syarat Penting Terdeteksi (SSCASN)</h3>
+          <div class="tag-row">
+            ${r._reqBadges.map(bd => `<span class="tag tag-${escapeHtml(bd.tone)}">${escapeHtml(bd.label)}</span>`).join('')}
+          </div>
+        </div>
+      ` : ''}
 
       ${portal ? `
         <div class="drawer-section">
@@ -206,12 +268,26 @@ function renderDetailDrawer() {
 
       <div class="drawer-section">
         <h3>
-          <span>Metode Seleksi (CAT / Non-CAT)</span>
-          <span class="tag ${metode.tagClass}">${escapeHtml(metode.label)}</span>
+          <span>Metode Seleksi &amp; Rincian SKB</span>
+          <span style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;text-transform:none;">
+            ${metode.nomorPengumuman ? `<span class="tag mono" style="font-size:10.5px;">No. ${escapeHtml(metode.nomorPengumuman)}</span>` : ''}
+            <span class="tag ${metode.tagClass}">${escapeHtml(metode.label)}</span>
+          </span>
         </h3>
-        <div class="jobdesc-box" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
-          <span style="flex:1;min-width:min(200px,100%);">${escapeHtml(metode.catatan)}</span>
-          ${metode.sumber ? `<a href="${escapeHtml(metode.sumber)}" target="_blank" rel="noopener noreferrer" class="btn-outline" style="height:28px;font-size:12px;">Pengumuman Resmi ↗</a>` : ''}
+        <div class="jobdesc-box" style="display:flex;flex-direction:column;gap:8px;">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
+            <span style="flex:1;min-width:min(200px,100%);">${escapeHtml(metode.catatan)}</span>
+            ${metode.sumber ? `<a href="${escapeHtml(metode.sumber)}" target="_blank" rel="noopener noreferrer" class="btn-outline" style="height:28px;font-size:12px;">Pengumuman Resmi ↗</a>` : ''}
+          </div>
+          ${renderDrawerSkbDetails()}
+          ${metode.syaratKhusus && metode.syaratKhusus.length ? `
+            <div style="border-top:1px solid var(--border);padding-top:8px;margin-top:2px;">
+              <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--ink-3);margin-bottom:4px;">Ketentuan Penting Pengumuman Instansi</div>
+              <ul class="inst-syarat-list">
+                ${metode.syaratKhusus.map(item => `<li>${escapeHtml(item)}</li>`).join('')}
+              </ul>
+            </div>
+          ` : ''}
         </div>
       </div>
 

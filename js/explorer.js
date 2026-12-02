@@ -5,7 +5,8 @@
 // js/explorer.js — Formasi Explorer, Filter Engine, Card/Table views, and Profil Saya modal
 
   const {
-    store, PROVINCES, METODE_META, getRowMetode, renderInstansiLogo, escapeHtml, fmtNum,
+    store, PROVINCES, METODE_META, getRowMetode, getInstansiBadge, getInstansiStats,
+    getInstansiPortal, renderInstansiLogo, escapeHtml, fmtNum,
     fmtSalaryRange, fmtRpShort, fmtDateTimeID, getFilteredRowsWithMeta, getGroupedRows,
     getEffectiveFilters, syncHashFromState, syncBodyScrollLock, showToast,
     activateFocusTrap, releaseFocusTrap, bindActivate
@@ -66,6 +67,12 @@ function mountExplorerShell(root, dict, f) {
             <span class="kpi-chip-val">${dict.instansi.length}</span>
             <span class="kpi-chip-lbl">Instansi</span>
           </div>
+          ${store.disabilitasStats?.formasi > 0 ? `
+            <button type="button" class="kpi-chip kpi-chip-btn ${f.onlyDisabilitas ? 'active' : ''}" id="kpi-disabilitas-btn" title="Klik untuk filter khusus formasi Penyandang Disabilitas (${fmtNum(store.disabilitasStats.kebutuhan)} kursi)">
+              <span class="kpi-chip-val">${fmtNum(store.disabilitasStats.formasi)}</span>
+              <span class="kpi-chip-lbl">Terbuka Disabilitas</span>
+            </button>
+          ` : ''}
           <div class="kpi-chip">
             <span class="kpi-chip-val" style="font-size:13px;padding-top:2px;">${fmtDateTimeID(store.fetchedAt).split(',')[0]}</span>
             <span class="kpi-chip-lbl">Sinkronisasi Data</span>
@@ -74,6 +81,7 @@ function mountExplorerShell(root, dict, f) {
       </div>
 
       <div id="exp-profile-banner"></div>
+      <div id="exp-instansi-bar"></div>
 
       <div class="explorer-layout">
         <div class="filter-backdrop" id="filter-backdrop" hidden></div>
@@ -95,6 +103,7 @@ function mountExplorerShell(root, dict, f) {
             </button>
           </div>
 
+          <div id="exp-instansi-summary"></div>
           <div id="exp-chips-region"></div>
           <div id="exp-results-region"></div>
         </div>
@@ -172,6 +181,10 @@ function renderSidebarMarkup(dict, f) {
         <option value="-1" ${f.prov === '-1' ? 'selected' : ''}>Pusat / Nasional / Lainnya</option>
         ${provOpts}
       </select>
+      <label class="check-row" id="flt-include-pusat-wrap" style="margin-top:6px;${f.prov !== '' && f.prov !== '-1' ? '' : 'opacity:0.62;'}" title="Saat memilih provinsi tertentu, tetap sertakan formasi unit pusat / nasional">
+        <input type="checkbox" id="flt-include-pusat" ${f.includePusat ? 'checked' : ''} ${f.prov !== '' && f.prov !== '-1' ? '' : 'disabled'}>
+        <span>Sertakan unit pusat/nasional</span>
+      </label>
     </div>
 
     <div class="filter-group">
@@ -193,7 +206,11 @@ function renderSidebarMarkup(dict, f) {
       <label class="filter-label" for="flt-jenis">Jenis Formasi</label>
       <select id="flt-jenis" class="select-control">
         <option value="">Semua jenis</option>
-        ${dict.jenis.map((j, i) => `<option value="${i}" ${f.jenis === String(i) ? 'selected' : ''}>${escapeHtml(j)}</option>`).join('')}
+        ${dict.jenis.map((j, i) => {
+          const cnt = store.jenisCounts?.[i];
+          const lbl = typeof cnt === 'number' ? `${j} (${fmtNum(cnt)})` : j;
+          return `<option value="${i}" ${f.jenis === String(i) ? 'selected' : ''}>${escapeHtml(lbl)}</option>`;
+        }).join('')}
       </select>
     </div>
 
@@ -242,6 +259,10 @@ function renderSidebarMarkup(dict, f) {
     </div>
 
     <div class="filter-group" style="margin-bottom:0;">
+      <label class="check-row" title="Tampilkan khusus formasi jalur Penyandang Disabilitas (${fmtNum(store.disabilitasStats?.kebutuhan || 0)} kursi)">
+        <input type="checkbox" id="flt-only-dis" ${f.onlyDisabilitas ? 'checked' : ''}>
+        <span>Terbuka untuk disabilitas (${fmtNum(store.disabilitasStats?.formasi || 0)})</span>
+      </label>
       <label class="check-row">
         <input type="checkbox" id="flt-only-sal" ${f.onlyWithSalary ? 'checked' : ''}>
         <span>Hanya tampilkan yang ada info gaji</span>
@@ -280,6 +301,16 @@ function syncShellControls(root, dict, f) {
     kabEl.disabled = f.prov === '-1';
     kabEl.innerHTML = buildKabOptionsHtml(f.prov, f.kab);
   }
+  const incPusatEl = root.querySelector('#flt-include-pusat');
+  const incPusatWrap = root.querySelector('#flt-include-pusat-wrap');
+  const hasSpecificProv = f.prov !== '' && f.prov !== '-1';
+  if (incPusatEl) {
+    incPusatEl.disabled = !hasSpecificProv;
+    incPusatEl.checked = hasSpecificProv && Boolean(f.includePusat);
+  }
+  if (incPusatWrap) {
+    incPusatWrap.style.opacity = hasSpecificProv ? '' : '0.62';
+  }
 
   setVal('#flt-gp', f.gp);
   setVal('#flt-jenis', f.jenis);
@@ -311,6 +342,10 @@ function syncShellControls(root, dict, f) {
     btn.classList.toggle('active', btn.dataset.toefl === f.toeflMode);
   });
 
+  const onlyDis = root.querySelector('#flt-only-dis');
+  if (onlyDis) onlyDis.checked = Boolean(f.onlyDisabilitas);
+  const kpiDisBtn = root.querySelector('#kpi-disabilitas-btn');
+  if (kpiDisBtn) kpiDisBtn.classList.toggle('active', Boolean(f.onlyDisabilitas));
   const onlySal = root.querySelector('#flt-only-sal');
   if (onlySal) onlySal.checked = Boolean(f.onlyWithSalary);
   const latestUpd = root.querySelector('#flt-latest-upd');
@@ -392,8 +427,10 @@ function renderSidebarJurusanRegion(root, dict, f) {
 function countActiveSidebarFilters(f) {
   let n = 0;
   if (f.pengadaan !== '') n++;
+  if (f.instCat && f.instCat !== 'all') n++;
   if (f.instansi !== '') n++;
   if (f.prov !== '') n++;
+  if (f.includePusat && f.prov !== '' && f.prov !== '-1') n++;
   if (f.kab !== '') n++;
   if (f.gp !== '') n++;
   if (f.jenis !== '') n++;
@@ -403,12 +440,278 @@ function countActiveSidebarFilters(f) {
   if (f.maxGaji !== '') n++;
   if (f.strMode !== 'all') n++;
   if (f.toeflMode !== 'all') n++;
+  if (f.onlyDisabilitas) n++;
   if (f.onlyWithSalary) n++;
   if (f.onlyLatestUpdate) n++;
   if (f.includeNoJur) n++;
   if (f.metode && f.metode !== 'all') n++;
   n += (f.jurusan?.length || 0);
   return n;
+}
+
+function renderInstansiCarouselBar(root, dict, f) {
+  const box = root.querySelector('#exp-instansi-bar');
+  if (!box) return;
+  const allStats = [...(store.instansiStatsByIdx?.values() || [])]
+    .sort((a, b) => (b.kebutuhan - a.kebutuhan) || a.name.localeCompare(b.name, 'id'));
+  if (!allStats.length) {
+    box.innerHTML = '';
+    return;
+  }
+
+  const kemCount = allStats.filter(s => s.category === 'kementerian').length;
+  const lemCount = allStats.filter(s => s.category === 'lembaga').length;
+  const visible = f.instCat === 'kementerian'
+    ? allStats.filter(s => s.category === 'kementerian')
+    : (f.instCat === 'lembaga' ? allStats.filter(s => s.category === 'lembaga') : allStats);
+
+  box.innerHTML = `
+    <section class="inst-carousel-card" aria-label="Pilih cepat instansi">
+      <div class="inst-carousel-head">
+        <div class="inst-cat-tabs" role="tablist" aria-label="Kategori instansi">
+          <button type="button" class="inst-cat-tab ${f.instCat === 'all' ? 'active' : ''}" data-inst-cat="all" role="tab" aria-selected="${f.instCat === 'all'}">Semua (${allStats.length})</button>
+          <button type="button" class="inst-cat-tab ${f.instCat === 'kementerian' ? 'active' : ''}" data-inst-cat="kementerian" role="tab" aria-selected="${f.instCat === 'kementerian'}">Kementerian (${kemCount})</button>
+          <button type="button" class="inst-cat-tab ${f.instCat === 'lembaga' ? 'active' : ''}" data-inst-cat="lembaga" role="tab" aria-selected="${f.instCat === 'lembaga'}">Lembaga &amp; Badan (${lemCount})</button>
+        </div>
+        <div class="inst-carousel-nav">
+          ${f.instansi !== '' ? `<button type="button" class="btn-ghost" id="btn-clear-inst-carousel" style="font-size:12px;color:var(--accent-text);">Semua Instansi</button>` : ''}
+          <button type="button" class="carousel-arrow" id="btn-car-prev" aria-label="Geser kiri">‹</button>
+          <button type="button" class="carousel-arrow" id="btn-car-next" aria-label="Geser kanan">›</button>
+        </div>
+      </div>
+      <div class="inst-carousel-track" id="inst-carousel-track">
+        ${visible.map(st => {
+          const portal = getInstansiPortal(st.instIdx);
+          const shortLbl = portal?.short || getInstansiBadge(st.instIdx, st.name).abbr;
+          const active = f.instansi === String(st.instIdx);
+          return `
+            <button type="button" class="inst-carousel-item ${active ? 'active' : ''}" data-car-inst="${st.instIdx}" title="${escapeHtml(st.name)} — ${fmtNum(st.formasi)} formasi · ${fmtNum(st.kebutuhan)} kursi">
+              ${renderInstansiLogo(st.instIdx, 34)}
+              <span class="inst-car-meta">
+                <span class="inst-car-name">${escapeHtml(shortLbl)}</span>
+                <span class="inst-car-sub mono">${fmtNum(st.formasi)} · ${fmtNum(st.kebutuhan)} kursi</span>
+              </span>
+            </button>
+          `;
+        }).join('')}
+      </div>
+    </section>
+  `;
+
+  box.querySelectorAll('[data-inst-cat]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const nextCat = btn.dataset.instCat;
+      if (f.instCat === nextCat) return;
+      f.instCat = nextCat;
+      if (f.instansi !== '') {
+        const curSt = store.instansiStatsByIdx.get(Number(f.instansi));
+        if (nextCat !== 'all' && curSt && curSt.category !== nextCat) f.instansi = '';
+      }
+      f.page = 1;
+      applyFilterChange(root);
+    });
+  });
+
+  box.querySelector('#btn-clear-inst-carousel')?.addEventListener('click', () => {
+    f.instansi = '';
+    f.page = 1;
+    applyFilterChange(root);
+  });
+
+  box.querySelectorAll('[data-car-inst]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const idxStr = btn.dataset.carInst;
+      f.instansi = f.instansi === idxStr ? '' : idxStr;
+      f.page = 1;
+      applyFilterChange(root);
+    });
+  });
+
+  const track = box.querySelector('#inst-carousel-track');
+  box.querySelector('#btn-car-prev')?.addEventListener('click', () => {
+    track?.scrollBy({ left: -320, behavior: 'smooth' });
+  });
+  box.querySelector('#btn-car-next')?.addEventListener('click', () => {
+    track?.scrollBy({ left: 320, behavior: 'smooth' });
+  });
+}
+
+function renderSkbItemsMarkup(metode) {
+  if (metode.skbGroups && metode.skbGroups.length) {
+    return `
+      <div class="skb-groups">
+        ${metode.skbGroups.map(grp => `
+          <div class="skb-group-block">
+            <div class="skb-group-title">${escapeHtml(grp.label)}</div>
+            <div class="skb-pill-list">
+              ${(grp.items || []).map(it => `
+                <span class="skb-item-pill ${it.menggugurkan ? 'is-gugur' : ''}">
+                  <strong>${escapeHtml(it.nama)}</strong>
+                  <span class="mono">${escapeHtml(it.bobot)}</span>
+                  ${it.menggugurkan ? `<span class="skb-gugur-tag">Menggugurkan</span>` : ''}
+                </span>
+              `).join('')}
+            </div>
+          </div>
+        `).join('')}
+      </div>
+    `;
+  }
+  if (metode.skbItems && metode.skbItems.length) {
+    return `
+      <div class="skb-pill-list">
+        ${metode.skbItems.map(it => `
+          <span class="skb-item-pill ${it.menggugurkan ? 'is-gugur' : ''}" title="${escapeHtml(it.catatan || '')}">
+            <strong>${escapeHtml(it.nama)}</strong>
+            <span class="mono">${escapeHtml(it.bobot)}</span>
+            ${it.menggugurkan ? `<span class="skb-gugur-tag">Menggugurkan</span>` : ''}
+          </span>
+        `).join('')}
+      </div>
+    `;
+  }
+  return '';
+}
+
+function renderInstansiSummaryPanel(root, f) {
+  const box = root.querySelector('#exp-instansi-summary');
+  if (!box) return;
+  if (f.instansi === '') {
+    box.innerHTML = '';
+    return;
+  }
+  const st = getInstansiStats(Number(f.instansi));
+  if (!st) {
+    box.innerHTML = '';
+    return;
+  }
+
+  const portal = st.portal;
+  const met = st.metode;
+  const pel = st.pelamar;
+  const primaryPdf = portal?.pdfs?.[0] || null;
+  const extraPdfs = portal?.pdfs?.slice(1, 3) || [];
+  const officialUrl = portal?.casnUrl || portal?.portalUrl || portal?.announcementUrl || met.sumber;
+
+  box.innerHTML = `
+    <section class="inst-summary-panel" id="inst-summary-panel" aria-label="Ringkasan instansi ${escapeHtml(st.name)}">
+      <div class="inst-sum-head">
+        <div class="inst-sum-id">
+          ${renderInstansiLogo(st.instIdx, 48)}
+          <div style="min-width:0;">
+            <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-bottom:4px;">
+              <span class="tag tag-blue">${st.category === 'kementerian' ? 'Kementerian' : 'Lembaga & Badan'}</span>
+              ${st.pengadaanList.map(p => `<span class="tag ${p === 'CPNS' ? 'tag-blue' : 'tag-violet'}">${escapeHtml(p)}</span>`).join('')}
+              <span class="tag ${met.tagClass}">${escapeHtml(met.label)}</span>
+              ${met.nomorPengumuman ? `<span class="tag mono" title="Nomor Pengumuman Resmi 2026">No. ${escapeHtml(met.nomorPengumuman)}</span>` : ''}
+            </div>
+            <h2 class="inst-sum-title">${escapeHtml(st.name)}</h2>
+          </div>
+        </div>
+        <div class="inst-sum-actions">
+          ${primaryPdf ? `
+            <a href="${escapeHtml(primaryPdf.url)}" target="_blank" rel="noopener noreferrer" class="btn-primary-sm" title="${escapeHtml(primaryPdf.title)}">
+              ${primaryPdf.kind === 'drive_folder' ? '📁 Folder PDF ↗' : '📄 PDF Pengumuman ↗'}
+            </a>
+          ` : (officialUrl ? `
+            <a href="${escapeHtml(officialUrl)}" target="_blank" rel="noopener noreferrer" class="btn-primary-sm">
+              🌐 Pengumuman Resmi ↗
+            </a>
+          ` : '')}
+          <button type="button" class="btn-outline" id="btn-print-inst-summary" style="height:32px;font-size:12px;" title="Cetak atau simpan ringkasan instansi ke PDF">
+            🖨️ PDF Ringkasan
+          </button>
+          <button type="button" class="icon-btn" id="btn-close-inst-summary" style="width:32px;height:32px;" aria-label="Hapus filter instansi" title="Tutup filter instansi">×</button>
+        </div>
+      </div>
+
+      <div class="inst-sum-kpis">
+        <div class="inst-sum-kpi">
+          <span class="inst-sum-kpi-val mono">${fmtNum(st.formasi)}</span>
+          <span class="inst-sum-kpi-lbl">Formasi</span>
+        </div>
+        <div class="inst-sum-kpi">
+          <span class="inst-sum-kpi-val mono" style="color:var(--accent-text);">${fmtNum(st.kebutuhan)}</span>
+          <span class="inst-sum-kpi-lbl">Kebutuhan Kursi</span>
+        </div>
+        <div class="inst-sum-kpi">
+          <span class="inst-sum-kpi-val mono">${fmtNum(st.jabatanCount)}</span>
+          <span class="inst-sum-kpi-lbl">Jabatan Unik</span>
+        </div>
+        <div class="inst-sum-kpi">
+          <span class="inst-sum-kpi-val mono">${fmtNum(st.lokasiCount)}</span>
+          <span class="inst-sum-kpi-lbl">Unit Penempatan</span>
+        </div>
+      </div>
+
+      ${pel ? `
+        <div class="inst-pelamar-strip">
+          <div class="inst-pelamar-metrics">
+            <span><strong>${fmtNum(pel.pelamar)}</strong> pelamar</span>
+            <span>·</span>
+            <span><strong>${fmtNum(pel.submit)}</strong> submit (${pel.submitPct}%)</span>
+            ${pel.rasio != null ? `<span>·</span><span>Rasio rata-rata <strong>${pel.rasio.toFixed(2).replace('.', ',')}</strong> pelamar/kursi</span>` : ''}
+          </div>
+          <span class="inst-pelamar-src">Sumber: ${escapeHtml(pel.source)} · ${escapeHtml(pel.asOfLabel)}</span>
+        </div>
+      ` : `
+        <div class="inst-pelamar-strip is-muted">
+          <span>Statistik pelamar CPNS 2026 BKN tidak mencakup jalur PPPK/non-CPNS pada instansi ini.</span>
+        </div>
+      `}
+
+      <div class="inst-sum-details">
+        <div class="inst-sum-block">
+          <div class="inst-sum-block-head">
+            <span>Tahapan SKB &amp; Pembobotan</span>
+            ${met.sumber ? `<a href="${escapeHtml(met.sumber)}" target="_blank" rel="noopener noreferrer" style="font-size:11.5px;color:var(--accent-text);">Sumber PDF/Portal ↗</a>` : ''}
+          </div>
+          <p class="inst-sum-note">${escapeHtml(met.catatan)}</p>
+          ${renderSkbItemsMarkup(met)}
+        </div>
+
+        ${(met.syaratKhusus?.length || st.topReqBadges?.length || extraPdfs.length) ? `
+          <div class="inst-sum-block">
+            <div class="inst-sum-block-head">
+              <span>Syarat Penting &amp; Dokumen</span>
+              ${st.disFormasi > 0 ? `<span class="tag tag-emerald" style="font-size:10.5px;">Disabilitas: ${fmtNum(st.disFormasi)} formasi (${fmtNum(st.disKebutuhan)} kursi)</span>` : ''}
+            </div>
+            ${met.syaratKhusus?.length ? `
+              <ul class="inst-syarat-list">
+                ${met.syaratKhusus.map(item => `<li>${escapeHtml(item)}</li>`).join('')}
+              </ul>
+            ` : ''}
+            ${st.topReqBadges?.length ? `
+              <div class="tag-row" style="margin-top:6px;">
+                ${st.topReqBadges.map(bd => `<span class="tag tag-${escapeHtml(bd.tone)}">${escapeHtml(bd.label)} (${fmtNum(bd.count)})</span>`).join('')}
+              </div>
+            ` : ''}
+            ${extraPdfs.length ? `
+              <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;">
+                ${extraPdfs.map(doc => `
+                  <a href="${escapeHtml(doc.url)}" target="_blank" rel="noopener noreferrer" class="inst-portal-chip" title="${escapeHtml(doc.title)}">
+                    📄 ${escapeHtml(doc.title.length > 48 ? doc.title.slice(0, 45) + '…' : doc.title)} ↗
+                  </a>
+                `).join('')}
+              </div>
+            ` : ''}
+          </div>
+        ` : ''}
+      </div>
+    </section>
+  `;
+
+  box.querySelector('#btn-close-inst-summary')?.addEventListener('click', () => {
+    f.instansi = '';
+    f.page = 1;
+    applyFilterChange(root);
+  });
+  box.querySelector('#btn-print-inst-summary')?.addEventListener('click', () => {
+    const cleanup = () => document.body?.classList?.remove('printing-instansi-summary');
+    window.addEventListener('afterprint', cleanup, { once: true });
+    document.body?.classList?.add('printing-instansi-summary');
+    try { window.print(); } catch { cleanup(); }
+  });
 }
 
 function renderExplorerDynamicParts(root, dict, f) {
@@ -428,6 +731,9 @@ function renderExplorerDynamicParts(root, dict, f) {
       store.saveProfile({ active: !store.profile.active });
     });
   }
+
+  renderInstansiCarouselBar(root, dict, f);
+  renderInstansiSummaryPanel(root, f);
 
   const chipsBox = root.querySelector('#exp-chips-region');
   if (chipsBox) {
@@ -552,10 +858,16 @@ function renderProfileBanner(p, dict) {
 function renderActiveChips(f, dict) {
   const chips = [];
   if (f.pengadaan !== '') chips.push({ key: 'pengadaan', label: dict.pengadaan[Number(f.pengadaan)] });
+  if (f.instCat && f.instCat !== 'all') {
+    chips.push({ key: 'instCat', label: f.instCat === 'kementerian' ? 'Kategori: Kementerian' : 'Kategori: Lembaga & Badan' });
+  }
   if (f.instansi !== '') chips.push({ key: 'instansi', label: dict.instansi[Number(f.instansi)] });
   if (f.prov !== '') {
     const provLbl = f.prov === '-1' ? 'Pusat / Nasional' : PROVINCES[Number(f.prov)];
     chips.push({ key: 'prov', label: 'Wilayah: ' + provLbl });
+    if (f.prov !== '-1' && f.includePusat) {
+      chips.push({ key: 'includePusat', label: '+ Unit Pusat/Nasional' });
+    }
   }
   if (f.kab !== '') {
     const kObj = store.kabMap.get(Number(f.kab));
@@ -563,6 +875,7 @@ function renderActiveChips(f, dict) {
   }
   if (f.gp !== '') chips.push({ key: 'gp', label: f.gp });
   if (f.jenis !== '') chips.push({ key: 'jenis', label: dict.jenis[Number(f.jenis)] });
+  if (f.onlyDisabilitas) chips.push({ key: 'onlyDisabilitas', label: 'Terbuka Disabilitas' });
   if (f.event !== '') chips.push({ key: 'event', label: dict.events[Number(f.event)]?.nama || 'Event' });
   if (f.usia !== '') chips.push({ key: 'usia', label: `Usia ${f.usia} th` });
   if (f.minGaji !== '') chips.push({ key: 'minGaji', label: `Gaji ≥ ${fmtRpShort(f.minGaji)}` });
@@ -639,10 +952,16 @@ function renderCards(items, dict) {
               ${jen !== 'Umum' ? `<span class="tag tag-amber">${escapeHtml(jen)}</span>` : ''}
               ${r.gp ? `<span class="tag">${escapeHtml(r.gp.split(' | ')[0])}${r.gp.includes('|') ? '+' : ''}</span>` : ''}
               ${r.u ? `<span class="tag mono">${r.u[0]}–${r.u[1]} th</span>` : ''}
-              ${r.str ? `<span class="tag tag-rose">Wajib STR</span>` : ''}
-              ${r._hasToefl ? `<span class="tag tag-amber">Wajib Bahasa</span>` : ''}
               ${store.latestUpdatedInstansi.has(r.i) ? `<span class="tag tag-emerald">Update Baru</span>` : ''}
             </div>
+
+            ${r._reqBadges && r._reqBadges.length ? `
+              <div class="req-badge-strip" title="Syarat penting terdeteksi otomatis dari persyaratan SSCASN">
+                <span class="req-badge-lbl">Syarat:</span>
+                ${r._reqBadges.slice(0, 3).map(bd => `<span class="tag tag-${escapeHtml(bd.tone)} req-pill">${escapeHtml(bd.label)}</span>`).join('')}
+                ${r._reqBadges.length > 3 ? `<span class="tag req-pill">+${r._reqBadges.length - 3}</span>` : ''}
+              </div>
+            ` : ''}
 
             <div class="f-card-foot">
               ${sal
@@ -833,6 +1152,13 @@ function bindShellStaticEvents(root) {
     renderExplorerDynamicParts(root, store.dict, f());
   });
 
+  // Hero Disabilitas KPI quick toggle
+  root.querySelector('#kpi-disabilitas-btn')?.addEventListener('click', () => {
+    f().onlyDisabilitas = !f().onlyDisabilitas;
+    f().page = 1;
+    applyFilterChange(root);
+  });
+
   // Mobile filter drawer + backdrop
   root.querySelector('#btn-mobile-filter')?.addEventListener('click', () => setMobileFilterOpen(true));
   root.querySelector('#btn-close-mob-filter')?.addEventListener('click', () => setMobileFilterOpen(false));
@@ -852,6 +1178,9 @@ function bindShellStaticEvents(root) {
   });
   root.querySelector('#flt-prov')?.addEventListener('change', (e) => {
     f().prov = e.target.value;
+    if (f().prov === '' || f().prov === '-1') {
+      f().includePusat = false;
+    }
     if (f().prov === '-1') {
       f().kab = '';
     } else if (f().kab !== '') {
@@ -862,6 +1191,9 @@ function bindShellStaticEvents(root) {
     }
     f().page = 1;
     applyFilterChange(root);
+  });
+  root.querySelector('#flt-include-pusat')?.addEventListener('change', (e) => {
+    f().includePusat = e.target.checked; f().page = 1; applyFilterChange(root);
   });
   root.querySelector('#flt-kab')?.addEventListener('change', (e) => {
     f().kab = e.target.value; f().page = 1; applyFilterChange(root);
@@ -942,6 +1274,9 @@ function bindShellStaticEvents(root) {
       f().toeflMode = btn.dataset.toefl; f().page = 1; applyFilterChange(root);
     });
   });
+  root.querySelector('#flt-only-dis')?.addEventListener('change', (e) => {
+    f().onlyDisabilitas = e.target.checked; f().page = 1; applyFilterChange(root);
+  });
   root.querySelector('#flt-only-sal')?.addEventListener('change', (e) => {
     f().onlyWithSalary = e.target.checked; f().page = 1; applyFilterChange(root);
   });
@@ -967,10 +1302,13 @@ function bindChipEvents(root, chipsBox, f) {
       if (k.startsWith('jur:')) {
         const jIdx = Number(k.slice(4));
         f.jurusan = f.jurusan.filter(x => x !== jIdx);
-      } else if (k === 'strMode' || k === 'toeflMode' || k === 'metode') {
+      } else if (k === 'strMode' || k === 'toeflMode' || k === 'metode' || k === 'instCat') {
         f[k] = 'all';
-      } else if (k === 'onlyWithSalary' || k === 'includeNoJur' || k === 'onlyLatestUpdate') {
+      } else if (k === 'onlyWithSalary' || k === 'includeNoJur' || k === 'onlyLatestUpdate' || k === 'onlyDisabilitas' || k === 'includePusat') {
         f[k] = false;
+      } else if (k === 'prov') {
+        f.prov = '';
+        f.includePusat = false;
       } else {
         f[k] = '';
       }

@@ -20,6 +20,7 @@ const SALARY_BUCKETS = [
 
 let jurPickerQuery = '';
 let jurPickerTimer = null;
+let pelamarSortMode = 'pelamar_desc'; // pelamar_desc | ratio_desc | ratio_asc
 
 function computeMedianSalary(samples, isSlot) {
   if (!samples.length) return 0;
@@ -274,6 +275,8 @@ function renderAnalitikDynamic(root) {
     </div>
 
     <div class="charts-grid">
+      ${jurIdx === '' ? renderPelamarCompetitionCard(dict) : ''}
+
       <div class="chart-card span-2">
         <div class="chart-card-head">
           <h2>Distribusi per Instansi</h2>
@@ -418,6 +421,89 @@ function renderAnalitikDynamic(root) {
   bindAnalitikBodyEvents(bodyBox);
 }
 
+function renderPelamarCompetitionCard(dict) {
+  const pelData = store.pelamarData;
+  if (!pelData || !store.instansiStatsByIdx?.size) return '';
+
+  const rows = [];
+  for (const st of store.instansiStatsByIdx.values()) {
+    if (!st.pelamar) continue;
+    rows.push({
+      instIdx: st.instIdx,
+      name: st.name,
+      kebutuhan: st.kebutuhan,
+      pelamar: st.pelamar.pelamar,
+      submit: st.pelamar.submit,
+      submitPct: st.pelamar.submitPct,
+      rasio: st.pelamar.rasio
+    });
+  }
+  if (!rows.length) return '';
+
+  if (pelamarSortMode === 'ratio_desc') {
+    rows.sort((a, b) => (b.rasio || 0) - (a.rasio || 0));
+  } else if (pelamarSortMode === 'ratio_asc') {
+    rows.sort((a, b) => (a.rasio || 0) - (b.rasio || 0));
+  } else {
+    rows.sort((a, b) => b.pelamar - a.pelamar);
+  }
+
+  const maxBarVal = pelamarSortMode === 'pelamar_desc'
+    ? Math.max(1, ...rows.map(x => x.pelamar))
+    : Math.max(1, ...rows.map(x => x.rasio || 0));
+  const totalSubmitPct = pelData.totalPelamar > 0
+    ? ((pelData.totalSubmit / pelData.totalPelamar) * 100).toFixed(1).replace('.', ',')
+    : '0';
+
+  return `
+    <div class="chart-card span-2" id="an-pelamar-card">
+      <div class="chart-card-head" style="align-items:center;">
+        <div>
+          <h2>Pelamar, Submit &amp; Rasio Persaingan CPNS 2026</h2>
+          <span style="display:block;margin-top:2px;">
+            Total <strong>${fmtNum(pelData.totalPelamar)}</strong> pelamar · <strong>${fmtNum(pelData.totalSubmit)}</strong> submit (${totalSubmitPct}%) · ${rows.length} instansi CPNS — <em>${escapeHtml(pelData.source)} (${escapeHtml(pelData.asOfLabel)})</em>
+          </span>
+        </div>
+        <div class="pill-toggle-group" role="group" aria-label="Urutkan statistik pelamar">
+          <button type="button" class="pill-opt ${pelamarSortMode === 'pelamar_desc' ? 'active' : ''}" data-pel-sort="pelamar_desc">Pelamar Terbanyak</button>
+          <button type="button" class="pill-opt ${pelamarSortMode === 'ratio_desc' ? 'active' : ''}" data-pel-sort="ratio_desc">Rasio Terketat</button>
+          <button type="button" class="pill-opt ${pelamarSortMode === 'ratio_asc' ? 'active' : ''}" data-pel-sort="ratio_asc">Rasio Longgar</button>
+        </div>
+      </div>
+
+      <div class="pelamar-comp-list">
+        ${rows.map(r => {
+          const valForBar = pelamarSortMode === 'pelamar_desc' ? r.pelamar : (r.rasio || 0);
+          const pct = Math.max(1.5, (valForBar / maxBarVal) * 100);
+          const ratioTone = r.rasio != null && r.rasio >= 15 ? 'tag-rose' : (r.rasio != null && r.rasio >= 5 ? 'tag-amber' : 'tag-emerald');
+          return `
+            <div class="bar-row clickable pelamar-comp-row" tabindex="0" role="button" data-jump-inst="${r.instIdx}" title="Lihat formasi ${escapeHtml(r.name)} di Jelajah">
+              <div class="bar-meta pelamar-comp-meta">
+                <span class="bar-name-with-logo">
+                  ${renderInstansiLogo(r.instIdx, 24)}
+                  <span class="bar-name" title="${escapeHtml(r.name)}">${escapeHtml(r.name)}</span>
+                </span>
+                <span class="pelamar-comp-nums mono">
+                  <span><strong>${fmtNum(r.pelamar)}</strong> pelamar</span>
+                  <span class="pelamar-sub-muted">· ${fmtNum(r.submit)} submit (${r.submitPct}%)</span>
+                  <span class="pelamar-sub-muted">· ${fmtNum(r.kebutuhan)} kursi</span>
+                  ${r.rasio != null ? `<span class="tag ${ratioTone}" style="font-size:10.5px;padding:1px 6px;">${r.rasio.toFixed(2).replace('.', ',')} / kursi</span>` : ''}
+                </span>
+              </div>
+              <div class="bar-track">
+                <div class="bar-fill ${pelamarSortMode === 'ratio_desc' ? 'amber' : (pelamarSortMode === 'ratio_asc' ? 'emerald' : '')}" style="width:${pct.toFixed(1)}%"></div>
+              </div>
+            </div>
+          `;
+        }).join('')}
+      </div>
+      <div style="margin-top:10px;font-size:11.5px;color:var(--ink-3);">
+        ${escapeHtml(pelData.sourceNote || '')} Klik baris instansi untuk langsung membuka daftar formasinya di Jelajah.
+      </div>
+    </div>
+  `;
+}
+
 function renderBars(items, unit, colorClass) {
   if (!items.length) return `<p style="color:var(--ink-3);font-size:13px;">Tidak ada data untuk kombinasi ini.</p>`;
   const maxVal = Math.max(1, ...items.map(x => x.val));
@@ -531,6 +617,16 @@ function bindAnalitikShellEvents(root) {
 
 function bindAnalitikBodyEvents(bodyBox) {
   const jurFilter = store.analitik.jurusanIdx !== '' ? [Number(store.analitik.jurusanIdx)] : [];
+
+  bodyBox.querySelectorAll('[data-pel-sort]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      const next = btn.dataset.pelSort;
+      if (pelamarSortMode === next) return;
+      pelamarSortMode = next;
+      const root = document.getElementById('view-analitik');
+      if (root) renderAnalitikDynamic(root);
+    });
+  });
 
   bindActivate(bodyBox, '[data-jump-inst]', el => store.jumpToExplorer({ instansi: el.dataset.jumpInst, jurusan: jurFilter }));
   bindActivate(bodyBox, '[data-jump-peng]', el => store.jumpToExplorer({ pengadaan: el.dataset.jumpPeng, jurusan: jurFilter }));
