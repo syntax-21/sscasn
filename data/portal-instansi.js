@@ -1,7 +1,7 @@
 // data/portal-instansi.js — Direktori Portal Resmi & Tautan PDF Pengumuman Instansi CASN 2026
 // Diperbarui otomatis oleh scripts/sync-pdfs.mjs tanpa menimpa portal resmi yang sudah dikurasi.
 window.__CASN_PORTALS__ = {
-  "updatedAt": "2026-12-03T02:46:56.458Z",
+  "updatedAt": "2026-12-03T12:21:46.457Z",
   "instansi": [
     {
       "short": "Kemenhut",
@@ -39,6 +39,12 @@ window.__CASN_PORTALS__ = {
       "casnUrl": "https://casn.kemkes.go.id/",
       "pdfUrl": "",
       "pdfs": [
+        {
+          "title": "Perbaikan Atas Informasi Penyesuaian Kualdik pada Pengadaan CPNS 2026",
+          "url": "https://casn.kemkes.go.id/pengumuman/berkas/Perbaikan_Atas_Informasi_Penyesuaian_Kualdik_pada_Pengadaan_CPNS_2026.pdf",
+          "downloadUrl": "https://casn.kemkes.go.id/pengumuman/berkas/Perbaikan_Atas_Informasi_Penyesuaian_Kualdik_pada_Pengadaan_CPNS_2026.pdf",
+          "kind": "pdf"
+        },
         {
           "title": "Pengumuman Perubahan Kualdik pada Pengadaan CPNS 2026",
           "url": "https://casn.kemkes.go.id/documents26/cpns/Pengumuman_Perubahan_Kualdik_pada_Pengadaan_CPNS_2026.pdf",
