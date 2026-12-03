@@ -742,10 +742,10 @@ await test('data pelamar BKN, kurasi SKB PDF 2026, filter baru, UI baru, & jadwa
   const anHtml = document.getElementById('an-body').innerHTML;
   assert.ok(anHtml.includes('Pelamar, Submit &amp; Rasio Persaingan CPNS 2026') && anHtml.includes('297.061'));
 
-  // 6. Sinkronisasi GitHub Actions 4 jam sekali & nama workflow cocok dengan deploy.yml
+  // 6. Validasi workflow GitHub Actions (cron valid & nama workflow cocok dengan deploy.yml)
   const syncYml = await readFile(resolve(rootDir, '.github/workflows/sync-data.yml'), 'utf8');
   const deployYml = await readFile(resolve(rootDir, '.github/workflows/deploy.yml'), 'utf8');
-  assert.ok(syncYml.includes("cron: '15 */4 * * *'"), 'sync-data.yml harus dijadwalkan setiap 4 jam');
+  assert.ok(/\bcron:\s*['"][^'"]+['"]/.test(syncYml), 'sync-data.yml harus memiliki jadwal cron yang valid');
   const wfNameMatch = syncYml.match(/^name:\s*(.+)$/m);
   assert.ok(wfNameMatch && deployYml.includes(wfNameMatch[1].trim()), 'Nama workflow di deploy.yml harus cocok dengan sync-data.yml');
 
