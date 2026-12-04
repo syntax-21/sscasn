@@ -20,6 +20,13 @@ function formatIcsDate(str) {
   return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
 }
 
+function formatIcsStamp(iso) {
+  if (!iso) return '';
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return '';
+  return d.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+}
+
 function escapeIcsText(str) {
   return String(str ?? '')
     .replace(/\\/g, '\\\\')
@@ -40,13 +47,15 @@ function buildICS(events) {
     'CALSCALE:GREGORIAN',
     'METHOD:PUBLISH'
   ];
+  const fetchedStamp = formatIcsStamp(store?.fetchedAt);
 
-  events.forEach((ev, i) => {
+  events.forEach((ev) => {
     const dtStart = formatIcsDate(ev.mulai);
     const dtEnd = formatIcsDate(ev.akhir);
     if (!dtStart || !dtEnd) return;
 
-    const uidKey = ev.rekrutmenId ? `${ev.rekrutmenId}-${i}-${dtStart}` : `${slugifyId(ev.instansi)}-${i}-${dtStart}`;
+    const uidKey = `${ev.rekrutmenId || slugifyId(ev.instansi)}-${slugifyId(ev.nama)}-${dtStart}`;
+    const dtStamp = fetchedStamp || dtStart;
     const summary = escapeIcsText(`${ev.nama} — ${ev.instansi}`);
     const linkUrl = normalizeExternalUrl(ev.link);
     const descParts = [`${ev.event || ''} (${ev.pengadaan || ''})`.trim()];
@@ -56,6 +65,7 @@ function buildICS(events) {
     lines.push(
       'BEGIN:VEVENT',
       `UID:casnhub-${uidKey}@casnhub`,
+      `DTSTAMP:${dtStamp}`,
       `DTSTART:${dtStart}`,
       `DTEND:${dtEnd}`,
       `SUMMARY:${summary}`,
@@ -476,11 +486,13 @@ function bindLinimasaShellEvents(root) {
   });
 
   root.querySelector('#tl-export-all-ics')?.addEventListener('click', () => {
-    const filtered = getFilteredLinimasa(store.tahapan || [], f(), new Date());
+    const now = new Date();
+    const filtered = getFilteredLinimasa(store.tahapan || [], f(), now);
     if (!filtered.length) return;
     const allEvents = [];
     for (const rek of filtered) {
       for (const t of rek.tahapan) {
+        if (f().status !== 'all' && getStageStatus(t.mulai, t.akhir, now).code !== f().status) continue;
         allEvents.push({
           ...t,
           rekrutmenId: rek.rekrutmenId,

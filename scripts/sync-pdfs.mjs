@@ -428,10 +428,10 @@ export function mergeGrabbedPdfs(existingPdfs, crawledPdfs, { replace = false, l
   if (replace) return next.slice(0, limit);
   if (next.length === 0) return prev.slice(0, limit);
 
-  // Merge: keep newly crawled PDFs first, then preserve previously verified PDFs that may be temporarily unreachable (e.g. geo-block on CI)
+  // Preserve existing curated PDFs first, then add new crawled ones up to limit
   const out = [];
   const seen = new Set();
-  for (const item of [...next, ...prev]) {
+  for (const item of [...prev, ...next]) {
     if (!item || !item.url) continue;
     const key = getCanonicalFileKey(item.downloadUrl || item.url);
     if (seen.has(key)) continue;

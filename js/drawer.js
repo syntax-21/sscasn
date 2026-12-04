@@ -6,9 +6,9 @@
 
   const {
     store, PROVINCES, DOC_CATEGORIES, stripHtmlTags, renderInstansiLogo, escapeHtml,
-    normalizeExternalUrl, getRowMetode, getRowAkreditasi, getInstansiPortal, getInstansiPelamar, fmtNum, fmtSalaryFull, fmtDateID,
-    getStageStatus, getRelatedTahapan, syncHashFromState, syncBodyScrollLock,
-    copyTextToClipboard, showToast, activateFocusTrap, releaseFocusTrap
+    normalizeExternalUrl, getRowMetode, getRowAkreditasi, getInstansiPortal, getInstansiPelamar, fmtNum, fmtPct, fmtSalaryFull, fmtDateID,
+    getStageStatus, getRelatedTahapan, getEffectiveFilters, syncHashFromState, syncBodyScrollLock,
+    copyTextToClipboard, showToast, captureFocusKey, restoreFocusKey, activateFocusTrap, releaseFocusTrap
   } = window.CASNHub;
 
 let currentDrawerId = null;
@@ -63,9 +63,7 @@ function renderDetailDrawer() {
 
   const isSameRow = lastRenderedDrawerId === r.id;
   const prevScrollTop = isSameRow ? (drawer.querySelector('.drawer-body')?.scrollTop || 0) : 0;
-  const focusedReqIdx = isSameRow && document.activeElement?.dataset?.reqIdx != null
-    ? document.activeElement.dataset.reqIdx
-    : null;
+  const focusKey = isSameRow ? captureFocusKey(drawer) : null;
   lastRenderedDrawerId = r.id;
 
   const dict = store.dict;
@@ -81,12 +79,10 @@ function renderDetailDrawer() {
   const isFav = store.favorites.has(r.id);
   const isCmp = store.compareIds.includes(r.id);
 
-  // User matched jurusan, age, & salary check
-  const matchedJurSet = new Set([
-    ...(store.filters.jurusan || []),
-    ...(store.profile.jurusan || [])
-  ]);
-  const userAge = store.profile.usia ? Number(store.profile.usia) : (store.filters.usia ? Number(store.filters.usia) : null);
+  // User matched jurusan, age, & salary check (matches list filtering precedence)
+  const { effJur, effUsia, effMinGaji } = getEffectiveFilters();
+  const matchedJurSet = effJur;
+  const userAge = Number.isFinite(effUsia) && effUsia > 0 ? effUsia : null;
   let ageBadge = '';
   if (userAge && r.u) {
     const ok = userAge >= r.u[0] && userAge <= r.u[1];
@@ -95,7 +91,7 @@ function renderDetailDrawer() {
       : `<span class="tag tag-rose" style="margin-left:6px;">Di luar rentang (${userAge} th)</span>`;
   }
 
-  const userMinSal = store.profile.minGaji ? Number(store.profile.minGaji) : (store.filters.minGaji ? Number(store.filters.minGaji) : null);
+  const userMinSal = Number.isFinite(effMinGaji) && effMinGaji > 0 ? effMinGaji : null;
   let salaryBadge = '';
   if (userMinSal && r.g) {
     salaryBadge = r._gMax >= userMinSal
@@ -210,7 +206,7 @@ function renderDetailDrawer() {
           <div class="drawer-pelamar-nums">
             <span><strong>${fmtNum(pelamar.pelamar)}</strong> pelamar</span>
             <span>·</span>
-            <span><strong>${fmtNum(pelamar.submit)}</strong> submit (${pelamar.submitPct}%)</span>
+            <span><strong>${fmtNum(pelamar.submit)}</strong> submit (${fmtPct(pelamar.submitPct)}%)</span>
             ${pelamar.rasio != null ? `<span>·</span><span>Rata-rata <strong>${pelamar.rasio.toFixed(2).replace('.', ',')}</strong> pelamar/kursi</span>` : ''}
           </div>
         </div>
@@ -488,7 +484,7 @@ function renderDetailDrawer() {
   });
   drawer.querySelector('#drw-see-all-locs')?.addEventListener('click', () => {
     closeDetailDrawer({ updateHash: false });
-    store.jumpToExplorer({ instansi: String(r.i), q: jab, viewMode: 'cards' });
+    store.jumpToExplorer({ instansi: String(r.i), jab: String(r.j), viewMode: 'cards' });
   });
   drawer.querySelectorAll('[data-switch-row]').forEach(btn => {
     btn.addEventListener('click', () => openDetailDrawer(btn.dataset.switchRow));
@@ -501,9 +497,7 @@ function renderDetailDrawer() {
 
   const nextBody = drawer.querySelector('.drawer-body');
   if (nextBody && prevScrollTop > 0) nextBody.scrollTop = prevScrollTop;
-  if (focusedReqIdx != null) {
-    drawer.querySelector(`input[data-req-idx="${focusedReqIdx}"]`)?.focus({ preventScroll: true });
-  }
+  restoreFocusKey(drawer, focusKey, '#drawer-close');
 }
 
 /* =========================================================
@@ -540,7 +534,7 @@ function renderDocsModal() {
   const modal = document.getElementById('docs-modal');
   if (!modal) return;
   const prevScrollTop = modal.querySelector('.modal-body')?.scrollTop || 0;
-  const focusedCat = document.activeElement?.dataset?.docCat || null;
+  const focusKey = captureFocusKey(modal);
   const doneCount = store.globalDocs.size;
 
   modal.innerHTML = `
@@ -587,9 +581,7 @@ function renderDocsModal() {
 
   const nextBody = modal.querySelector('.modal-body');
   if (nextBody && prevScrollTop > 0) nextBody.scrollTop = prevScrollTop;
-  if (focusedCat) {
-    modal.querySelector(`input[data-doc-cat="${focusedCat}"]`)?.focus({ preventScroll: true });
-  }
+  restoreFocusKey(modal, focusKey, '#dm-close');
 }
 
   Object.assign(window.CASNHub, { openDetailDrawer, closeDetailDrawer, refreshDrawerIfOpen, openDocsModal, closeDocsModal });

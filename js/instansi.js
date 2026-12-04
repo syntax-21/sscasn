@@ -47,6 +47,9 @@ function buildInstansiSummaryPrintHtml(entry) {
     .filter(x => x.text);
 
   const reks = (store.tahapan || []).filter(t => t.instansi === entry.name);
+  const rek = reks.find(t => t.pengadaan === 'CPNS')
+    || reks.find(t => t.pengadaan !== 'Sekolah Kedinasan')
+    || reks[0];
   const salStr = entry.gajiMin || entry.gajiMax ? fmtSalaryFull([entry.gajiMin, entry.gajiMax]) : 'Belum dicantumkan';
 
   return `
@@ -103,12 +106,12 @@ function buildInstansiSummaryPrintHtml(entry) {
       </ol>
     ` : ''}
 
-    ${reks.length ? `
-      <h2>Jadwal Tahapan (${escapeHtml(reks[0].pengadaan || 'Seleksi')})</h2>
+    ${rek ? `
+      <h2>Jadwal Tahapan (${escapeHtml(rek.pengadaan || 'Seleksi')})</h2>
       <table class="print-sheet-table">
         <thead><tr><th>Tahapan</th><th>Mulai</th><th>Selesai</th></tr></thead>
         <tbody>
-          ${(reks[0].tahapan || []).map(t => `
+          ${(rek.tahapan || []).map(t => `
             <tr>
               <td>${escapeHtml(t.nama)}</td>
               <td class="mono">${escapeHtml(fmtDateID(t.mulai))}</td>

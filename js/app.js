@@ -4,7 +4,7 @@
 
 // js/app.js — Entry point, Hash Router, Theme Controller, Global Shortcuts, PWA Registration
 
-  const { store, DOC_CATEGORIES, loadAllData, escapeHtml, fmtDateTimeID, applyHashToState } = window.CASNHub;
+  const { store, DOC_CATEGORIES, loadAllData, escapeHtml, fmtDateTimeID, applyHashToState, getJelajahHash } = window.CASNHub;
   const { renderExplorer, openProfileModal, closeProfileModal, setMobileFilterOpen } = window.CASNHub;
   const { renderInstansiView } = window.CASNHub;
   const { openDetailDrawer, closeDetailDrawer, refreshDrawerIfOpen, openDocsModal, closeDocsModal } = window.CASNHub;
@@ -124,6 +124,23 @@ function initChromeEvents() {
     }
   });
 
+  // Preserve current Jelajah filters when clicking nav/brand links to #jelajah
+  document.addEventListener('click', (e) => {
+    if (e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+    const link = typeof e.target?.closest === 'function' ? e.target.closest('a[href="#jelajah"]') : null;
+    if (!link) return;
+    e.preventDefault();
+    const targetHash = getJelajahHash();
+    if (window.location.hash === targetHash) {
+      if (store.route !== 'jelajah') {
+        store.route = 'jelajah';
+      }
+      renderActiveRoute();
+    } else {
+      window.location.hash = targetHash;
+    }
+  });
+
   // Global keyboard shortcuts (Escape closes topmost overlay only)
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
@@ -139,7 +156,7 @@ function initChromeEvents() {
     }
     if (e.key === '/' && !['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName)) {
       e.preventDefault();
-      if (store.route !== 'jelajah') window.location.hash = '#jelajah';
+      if (store.route !== 'jelajah') window.location.hash = getJelajahHash();
       setTimeout(() => document.getElementById('exp-search')?.focus(), 40);
     }
   });

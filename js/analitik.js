@@ -5,7 +5,7 @@
 // js/analitik.js — Interactive Analytics Dashboard & Data Update History
 
   const {
-    store, PROVINCES, METODE_META, AKREDITASI_META, renderInstansiLogo, escapeHtml, fmtNum,
+    store, PROVINCES, METODE_META, AKREDITASI_META, renderInstansiLogo, escapeHtml, fmtNum, fmtPct,
     fmtRpShort, fmtDateTimeID, syncHashFromState, bindActivate
   } = window.CASNHub;
 
@@ -397,13 +397,13 @@ function renderAnalitikDynamic(root) {
       <div class="chart-card span-2">
         <div class="chart-card-head">
           <h2>Top 12 Jabatan Terbanyak</h2>
-          <span>Klik untuk cari jabatan</span>
+          <span>Klik untuk lihat formasi jabatan</span>
         </div>
         ${renderBars(
           summary.topJab.map(([idx, val]) => ({
             label: dict.jabatan[idx],
             val,
-            attr: `data-jump-q="${escapeHtml(dict.jabatan[idx])}"`
+            attr: `data-jump-jab="${idx}"`
           })),
           unitLabel,
           'emerald'
@@ -499,7 +499,7 @@ function renderPelamarCompetitionCard(dict) {
                 </span>
                 <span class="pelamar-comp-nums mono">
                   <span><strong>${fmtNum(r.pelamar)}</strong> pelamar</span>
-                  <span class="pelamar-sub-muted">· ${fmtNum(r.submit)} submit (${r.submitPct}%)</span>
+                  <span class="pelamar-sub-muted">· ${fmtNum(r.submit)} submit (${fmtPct(r.submitPct)}%)</span>
                   <span class="pelamar-sub-muted">· ${fmtNum(r.kebutuhan)} kursi</span>
                   ${r.rasio != null ? `<span class="tag ${ratioTone}" style="font-size:10.5px;padding:1px 6px;">${r.rasio.toFixed(2).replace('.', ',')} / kursi</span>` : ''}
                 </span>
@@ -649,6 +649,7 @@ function bindAnalitikBodyEvents(bodyBox) {
   bindActivate(bodyBox, '[data-jump-akr]', el => store.jumpToExplorer({ akreditasi: el.dataset.jumpAkr, jurusan: jurFilter }));
   bindActivate(bodyBox, '[data-jump-prov]', el => store.jumpToExplorer({ prov: el.dataset.jumpProv, jurusan: jurFilter }));
   bindActivate(bodyBox, '[data-jump-gp]', el => store.jumpToExplorer({ gp: el.dataset.jumpGp, jurusan: jurFilter }));
+  bindActivate(bodyBox, '[data-jump-jab]', el => store.jumpToExplorer({ jab: el.dataset.jumpJab, jurusan: jurFilter }));
   bindActivate(bodyBox, '[data-jump-q]', el => store.jumpToExplorer({ q: el.dataset.jumpQ, jurusan: jurFilter }));
   bindActivate(bodyBox, '[data-jump-jur]', el => store.jumpToExplorer({ jurusan: [Number(el.dataset.jumpJur)] }));
   bindActivate(bodyBox, '[data-jump-sal-min]', el => store.jumpToExplorer({

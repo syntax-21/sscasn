@@ -129,7 +129,7 @@ function renderCompareView() {
                 <th style="text-align:left;">
                   <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin-bottom:6px;">
                     ${renderInstansiLogo(r.i, 34)}
-                    <button type="button" class="btn-ghost" data-cmp-rm="${r.id}" style="color:var(--rose-text);padding:2px 6px;">Hapus ×</button>
+                    <button type="button" class="btn-ghost" data-cmp-rm="${escapeHtml(r.id)}" style="color:var(--rose-text);padding:2px 6px;">Hapus ×</button>
                   </div>
                   <div style="font-size:14px;font-weight:800;line-height:1.35;">${escapeHtml(dict.jabatan[r.j])}</div>
                   <div style="font-size:12px;font-weight:500;color:var(--ink-2);margin-top:2px;">${escapeHtml(inst)}</div>
@@ -257,7 +257,7 @@ function renderCompareView() {
             <td class="cmp-row-lbl">Aksi</td>
             ${items.map(r => `
               <td>
-                <button type="button" class="btn-outline" style="height:32px;font-size:12px;" data-cmp-open="${r.id}">Lihat Detail &amp; Berkas</button>
+                <button type="button" class="btn-outline" style="height:32px;font-size:12px;" data-cmp-open="${escapeHtml(r.id)}">Lihat Detail &amp; Berkas</button>
               </td>
             `).join('')}
           </tr>
@@ -377,12 +377,12 @@ function renderFavoritesView() {
                   <span class="inst-name">${escapeHtml(inst)}</span>
                 </div>
                 <div class="f-card-actions">
-                  <button type="button" class="mini-act ${isCmp ? 'cmp-on' : ''}" data-fav-cmp="${r.id}" title="Bandingkan" aria-label="Bandingkan">⇄</button>
-                  <button type="button" class="mini-act fav-on" data-fav-rm="${r.id}" title="Hapus dari Favorit" aria-label="Hapus dari Favorit">★</button>
+                  <button type="button" class="mini-act ${isCmp ? 'cmp-on' : ''}" data-fav-cmp="${escapeHtml(r.id)}" title="Bandingkan" aria-label="Bandingkan">⇄</button>
+                  <button type="button" class="mini-act fav-on" data-fav-rm="${escapeHtml(r.id)}" title="Hapus dari Favorit" aria-label="Hapus dari Favorit">★</button>
                 </div>
               </div>
 
-              <h3 class="f-title" style="cursor:pointer;" data-fav-open="${r.id}" tabindex="0" role="button">${escapeHtml(jab)}</h3>
+              <h3 class="f-title" style="cursor:pointer;" data-fav-open="${escapeHtml(r.id)}" tabindex="0" role="button">${escapeHtml(jab)}</h3>
               <div class="f-loc">
                 <span>${escapeHtml(loc)}</span>
               </div>
@@ -395,11 +395,11 @@ function renderFavoritesView() {
               </div>
 
               <div>
-                <textarea class="fav-note-input" data-fav-note="${r.id}" placeholder="Tambahkan catatan pribadi (cth: syarat TOEFL, jarak rumah, prioritas #1)…">${escapeHtml(note)}</textarea>
+                <textarea class="fav-note-input" data-fav-note="${escapeHtml(r.id)}" placeholder="Tambahkan catatan pribadi (cth: syarat TOEFL, jarak rumah, prioritas #1)…">${escapeHtml(note)}</textarea>
               </div>
 
               <div class="f-card-foot">
-                <button type="button" class="btn-outline" style="height:30px;font-size:12px;" data-fav-open="${r.id}">Detail &amp; Checklist Berkas</button>
+                <button type="button" class="btn-outline" style="height:30px;font-size:12px;" data-fav-open="${escapeHtml(r.id)}">Detail &amp; Checklist Berkas</button>
                 <a href="https://sscasn.bkn.go.id/" target="_blank" rel="noopener noreferrer" class="btn-ghost" style="color:var(--accent-text);">SSCASN ↗</a>
               </div>
             </article>
@@ -487,7 +487,8 @@ function exportBackupJSON() {
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `casnhub-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  const wibDate = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jakarta' }).format(new Date());
+  a.download = `casnhub-backup-${wibDate}.json`;
   document.body.appendChild(a);
   a.click();
   a.remove();

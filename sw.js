@@ -1,4 +1,4 @@
-const CACHE_NAME = 'casnhub-v13';
+const CACHE_NAME = 'casnhub-v14';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -14,10 +14,21 @@ const SHELL_ASSETS = [
   './js/compare.js',
   './js/app.js'
 ];
+const DATA_ASSETS = [
+  './data/formasi.js',
+  './data/tahapan.js',
+  './data/updates.js',
+  './data/metode-seleksi.js',
+  './data/portal-instansi.js',
+  './data/pelamar-bkn.js',
+  './data/meta.json'
+];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL_ASSETS)).then(() => self.skipWaiting())
+    caches.open(CACHE_NAME)
+      .then((cache) => cache.addAll(SHELL_ASSETS).then(() => Promise.allSettled(DATA_ASSETS.map((u) => cache.add(u)))))
+      .then(() => self.skipWaiting())
   );
 });
 
@@ -36,8 +47,12 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-first for synced CASN data so fresh updates appear immediately when online
-  if (url.pathname.includes('/data/')) {
+  // Network-first for synced CASN data & app shell assets so updates and JS/data shape changes arrive together
+  const isData = url.pathname.includes('/data/');
+  const isShell = req.mode === 'navigate'
+    || (!url.pathname.includes('/assets/logo/') && (url.pathname.endsWith('/') || /\.(js|css|html)$/i.test(url.pathname)));
+
+  if (isData || isShell) {
     event.respondWith(
       fetch(req)
         .then((res) => {
@@ -52,7 +67,7 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Stale-while-revalidate for app shell & logos
+  // Stale-while-revalidate for logos, icons & manifest
   event.respondWith(
     caches.match(req).then((cached) => {
       const fetchPromise = fetch(req)

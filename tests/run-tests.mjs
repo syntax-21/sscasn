@@ -854,4 +854,97 @@ await test('filter & verifikasi syarat akreditasi PT (Tanpa Akreditasi PT, Hanya
   hub.store.filters = hub.defaultFilters();
 });
 
+await test('perbaikan bug audit: countdown WIB, jadwal print CPNS, filter jabatan exact, compare stale, sanitasi hash, ICS, merge PDF, fmtPct', () => {
+  // 1. Countdown WIB calendar days
+  const now = new Date('2026-08-30T10:00:00+07:00');
+  assert.equal(hub.getStageStatus('2026-08-01 00:00:00', '2026-08-30 23:59:00', now).countdown, 'Berakhir hari ini');
+  assert.equal(hub.getStageStatus('2026-08-01 00:00:00', '2026-08-31 23:59:00', now).countdown, 'Sisa 1 hari');
+  assert.equal(hub.getStageStatus('2026-08-30 15:00:00', '2026-09-05 23:59:00', now).countdown, 'Mulai hari ini');
+  assert.equal(hub.getStageStatus('2026-09-01 15:00:00', '2026-09-05 23:59:00', now).countdown, 'H-2');
+
+  // 2. Print summary Instansi memprioritaskan jadwal CPNS daripada Sekolah Kedinasan
+  const kemenkeu = hub.getInstansiPortal('Kementerian Keuangan');
+  const printHtml = hub.buildInstansiSummaryPrintHtml(kemenkeu);
+  assert.ok(printHtml.includes('Jadwal Tahapan (CPNS)'), 'Print summary Kemenkeu harus menampilkan Jadwal Tahapan (CPNS)');
+
+  // 3. Exact jabatan filter (`jab`) mencegah kolisi substring (cth. Dokter Ahli Pertama vs Dokter Gigi)
+  const kejIdx = hub.store.dict.instansi.indexOf('Kejaksaan Republik Indonesia');
+  const dokIdx = hub.store.dict.jabatan.indexOf('Dokter Ahli Pertama');
+  assert.ok(kejIdx >= 0 && dokIdx >= 0);
+  hub.store.filters = { ...hub.defaultFilters(), instansi: String(kejIdx), jab: String(dokIdx) };
+  const exactJabRows = hub.getFilteredRows();
+  assert.ok(exactJabRows.length > 0 && exactJabRows.every(r => r.i === kejIdx && r.j === dokIdx));
+
+  // 4. Hash round-trip `jab`, sanitasi param invalid, dan bare `#jelajah` mereset filter
+  hub.store.route = 'jelajah';
+  const jabHash = hub.buildHashString();
+  assert.ok(jabHash.includes(`jab=${dokIdx}`));
+  hub.store.filters = hub.defaultFilters();
+  hub.applyHashToState(jabHash);
+  assert.equal(hub.store.filters.jab, String(dokIdx));
+
+  hub.applyHashToState('#jelajah?gaji=abc&prov=99&inst=999999&jur=');
+  assert.equal(hub.store.filters.minGaji, '');
+  assert.equal(hub.store.filters.prov, '');
+  assert.equal(hub.store.filters.instansi, '');
+  assert.equal(hub.store.filters.jurusan.length, 0);
+
+  hub.store.filters = { ...hub.defaultFilters(), instansi: String(kejIdx), jab: String(dokIdx) };
+  hub.applyHashToState('#jelajah');
+  assert.equal(hub.store.filters.instansi, '');
+  assert.equal(hub.store.filters.jab, '');
+
+  // 5. Stale compareIds tidak memblokir batas 4 formasi
+  const real1 = hub.store.rows[0];
+  const real2 = hub.store.rows[1];
+  hub.store.compareIds = ['ghost-1', 'ghost-2', 'ghost-3', real1.id];
+  hub.store.toggleCompare(real2.id);
+  assert.deepEqual(hub.store.compareIds, [real1.id, real2.id]);
+  hub.store.clearCompare();
+
+  // 6. loadLS menolak tipe JSON yang salah
+  window.localStorage.setItem('casnhub:testbad', '5');
+  assert.deepEqual(hub.loadLS('testbad', [], Array.isArray), []);
+  window.localStorage.removeItem('casnhub:testbad');
+
+  // 7. ICS menyertakan DTSTAMP & UID konsisten lintas posisi indeks
+  const stageA = {
+    rekrutmenId: 'rek-123',
+    instansi: 'Kementerian Keuangan',
+    event: 'CASN 2026',
+    pengadaan: 'CPNS',
+    nama: 'Pendaftaran',
+    mulai: '2026-09-01 00:00:00',
+    akhir: '2026-09-10 23:59:00',
+    link: 'https://example.com'
+  };
+  const stageB = { ...stageA, nama: 'Seleksi Administrasi', mulai: '2026-09-11 00:00:00' };
+  const icsSingle = hub.buildICS([stageA]);
+  const icsMulti = hub.buildICS([stageB, stageA]);
+  assert.ok(icsSingle.includes('DTSTAMP:'), 'ICS wajib memiliki DTSTAMP');
+  const uidSingle = icsSingle.match(/^UID:(.+)$/m)?.[1];
+  const uidMultiMatches = [...icsMulti.matchAll(/^UID:(.+)$/gm)].map(m => m[1]);
+  assert.ok(uidSingle && uidMultiMatches.includes(uidSingle), 'UID tahap yang sama harus identik di Export Single & Export Semua');
+
+  // 8. mergeGrabbedPdfs memprioritaskan 5 PDF kurasi lama terhadap hasil crawl baru
+  const curated5 = Array.from({ length: 5 }, (_, k) => ({
+    title: `Kurasi ${k + 1}`,
+    url: `https://example.go.id/curated-${k + 1}.pdf`,
+    downloadUrl: `https://example.go.id/curated-${k + 1}.pdf`,
+    kind: 'pdf'
+  }));
+  const crawled2 = Array.from({ length: 2 }, (_, k) => ({
+    title: `Crawl ${k + 1}`,
+    url: `https://example.go.id/crawled-${k + 1}.pdf`,
+    downloadUrl: `https://example.go.id/crawled-${k + 1}.pdf`,
+    kind: 'pdf'
+  }));
+  assert.deepEqual(mergeGrabbedPdfs(curated5, crawled2), curated5);
+
+  // 9. Format persentase lokal Indonesia
+  assert.equal(hub.fmtPct(85.3), '85,3');
+
+  hub.store.resetFilters();
+});
+
 console.log(`\nTotal: ${passed} passed, ${failed} failed`);

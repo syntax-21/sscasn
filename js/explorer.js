@@ -6,10 +6,10 @@
 
   const {
     store, PROVINCES, METODE_META, AKREDITASI_META, getRowMetode, getRowAkreditasi, getInstansiBadge, getInstansiStats,
-    getInstansiPortal, renderInstansiLogo, escapeHtml, fmtNum,
+    getInstansiPortal, renderInstansiLogo, escapeHtml, fmtNum, fmtPct,
     fmtSalaryRange, fmtRpShort, fmtDateTimeID, getFilteredRowsWithMeta, getGroupedRows,
     getEffectiveFilters, syncHashFromState, syncBodyScrollLock, showToast,
-    activateFocusTrap, releaseFocusTrap, bindActivate
+    captureFocusKey, restoreFocusKey, activateFocusTrap, releaseFocusTrap, bindActivate
   } = window.CASNHub;
   const { openDetailDrawer } = window.CASNHub;
 
@@ -28,6 +28,13 @@ function setMobileFilterOpen(open) {
   if (backdrop) backdrop.hidden = !open;
   if (closeBtn) closeBtn.style.display = open ? 'inline-flex' : 'none';
   syncBodyScrollLock();
+}
+
+if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+  const mql = window.matchMedia('(min-width: 1025px)');
+  const onMediaChange = (e) => { if (e.matches && mobileFilterOpen) setMobileFilterOpen(false); };
+  if (mql && typeof mql.addEventListener === 'function') mql.addEventListener('change', onMediaChange);
+  else if (mql && typeof mql.addListener === 'function') mql.addListener(onMediaChange);
 }
 
 function renderExplorer() {
@@ -369,6 +376,7 @@ function syncShellControls(root, dict, f) {
 }
 
 function renderSidebarJurusanRegion(root, dict, f) {
+  const fk = captureFocusKey(root);
   const countEl = root.querySelector('#flt-jur-count');
   if (countEl) countEl.textContent = f.jurusan.length ? `(${f.jurusan.length})` : '';
 
@@ -436,6 +444,7 @@ function renderSidebarJurusanRegion(root, dict, f) {
       });
     });
   }
+  restoreFocusKey(root, fk, '#flt-jur-search');
 }
 
 function countActiveSidebarFilters(f) {
@@ -443,6 +452,7 @@ function countActiveSidebarFilters(f) {
   if (f.pengadaan !== '') n++;
   if (f.instCat && f.instCat !== 'all') n++;
   if (f.instansi !== '') n++;
+  if (f.jab !== '') n++;
   if (f.prov !== '') n++;
   if (f.includePusat && f.prov !== '' && f.prov !== '-1') n++;
   if (f.kab !== '') n++;
@@ -666,7 +676,7 @@ function renderInstansiSummaryPanel(root, f) {
           <div class="inst-pelamar-metrics">
             <span><strong>${fmtNum(pel.pelamar)}</strong> pelamar</span>
             <span>·</span>
-            <span><strong>${fmtNum(pel.submit)}</strong> submit (${pel.submitPct}%)</span>
+            <span><strong>${fmtNum(pel.submit)}</strong> submit (${fmtPct(pel.submitPct)}%)</span>
             ${pel.rasio != null ? `<span>·</span><span>Rasio rata-rata <strong>${pel.rasio.toFixed(2).replace('.', ',')}</strong> pelamar/kursi</span>` : ''}
           </div>
           <span class="inst-pelamar-src">Sumber: ${escapeHtml(pel.source)} · ${escapeHtml(pel.asOfLabel)}</span>
@@ -770,6 +780,7 @@ function renderExplorerDynamicParts(root, dict, f) {
 
   const resultsBox = root.querySelector('#exp-results-region');
   if (resultsBox) {
+    const resFocusKey = captureFocusKey(resultsBox);
     const { rows: filtered, hiddenNoJurCount } = getFilteredRowsWithMeta();
     const isGrouped = f.viewMode === 'grouped';
     const groupedItems = isGrouped ? getGroupedRows(filtered, f.sort) : [];
@@ -838,6 +849,7 @@ function renderExplorerDynamicParts(root, dict, f) {
     `;
 
     bindResultsEvents(root, resultsBox, f);
+    restoreFocusKey(resultsBox, resFocusKey);
   }
 }
 
@@ -888,9 +900,10 @@ function renderActiveChips(f, dict) {
   if (f.instCat && f.instCat !== 'all') {
     chips.push({ key: 'instCat', label: f.instCat === 'kementerian' ? 'Kategori: Kementerian' : 'Kategori: Lembaga & Badan' });
   }
-  if (f.instansi !== '') chips.push({ key: 'instansi', label: dict.instansi[Number(f.instansi)] });
+  if (f.instansi !== '') chips.push({ key: 'instansi', label: dict.instansi[Number(f.instansi)] || ('Instansi #' + f.instansi) });
+  if (f.jab !== '') chips.push({ key: 'jab', label: 'Jabatan: ' + (dict.jabatan[Number(f.jab)] || '') });
   if (f.prov !== '') {
-    const provLbl = f.prov === '-1' ? 'Pusat / Nasional' : PROVINCES[Number(f.prov)];
+    const provLbl = f.prov === '-1' ? 'Pusat / Nasional' : (PROVINCES[Number(f.prov)] || 'Wilayah');
     chips.push({ key: 'prov', label: 'Wilayah: ' + provLbl });
     if (f.prov !== '-1' && f.includePusat) {
       chips.push({ key: 'includePusat', label: '+ Unit Pusat/Nasional' });
@@ -1118,7 +1131,7 @@ function renderGroupedCards(groups, dict) {
             <div class="f-card-foot">
               ${sal ? `<span class="salary-val">${sal}</span>` : `<span class="salary-muted">Gaji belum dicantumkan</span>`}
               <div style="display:flex;align-items:center;gap:6px;">
-                <button type="button" class="btn-outline" style="height:28px;padding:0 9px;font-size:11.5px;" data-expand-inst="${grp.i}" data-expand-jab="${escapeHtml(jab)}">
+                <button type="button" class="btn-outline" style="height:28px;padding:0 9px;font-size:11.5px;" data-expand-inst="${grp.i}" data-expand-jab="${grp.j}">
                   Lihat ${fmtNum(grp.rows.length)} lokasi →
                 </button>
                 <span class="slot-pill">${fmtNum(grp.totalSlots)} kursi</span>
@@ -1209,7 +1222,14 @@ function bindShellStaticEvents(root) {
   });
 
   root.querySelector('#flt-instansi')?.addEventListener('change', (e) => {
-    f().instansi = e.target.value; f().page = 1; applyFilterChange(root);
+    const val = e.target.value;
+    f().instansi = val;
+    if (val !== '' && f().instCat !== 'all') {
+      const st = store.instansiStatsByIdx.get(Number(val));
+      if (st && st.category !== f().instCat) f().instCat = 'all';
+    }
+    f().page = 1;
+    applyFilterChange(root);
   });
   root.querySelector('#flt-prov')?.addEventListener('change', (e) => {
     f().prov = e.target.value;
@@ -1408,7 +1428,8 @@ function bindResultsEvents(root, resultsBox, f) {
     btn.addEventListener('click', (e) => {
       e.stopPropagation();
       f.instansi = btn.dataset.expandInst;
-      f.q = btn.dataset.expandJab;
+      f.jab = btn.dataset.expandJab;
+      f.q = '';
       f.viewMode = 'cards';
       f.page = 1;
       applyFilterChange(root);
@@ -1458,6 +1479,7 @@ function closeProfileModal() {
 }
 
 function renderProfileJurusanPart(modal, dict) {
+  const fk = captureFocusKey(modal);
   const q = modalJurQuery.trim().toLowerCase();
   const list = q.length >= 1
     ? dict.jurusan.map((name, idx) => ({ name, idx })).filter(x => x.name.toLowerCase().includes(q)).slice(0, 40)
@@ -1520,6 +1542,7 @@ function renderProfileJurusanPart(modal, dict) {
       };
     });
   }
+  restoreFocusKey(modal, fk, '#pm-jur-q');
 }
 
 function renderProfileModal() {

@@ -21,13 +21,16 @@ const FILES = [
   { url: `${BASE}/api/meta`, out: 'meta.json', globalName: null, required: false }
 ];
 
-function validatePayload(out, parsed) {
+function validatePayload(out, parsed, { prevRows = 0 } = {}) {
   if (!parsed || typeof parsed !== 'object') {
     throw new Error(`${out}: payload bukan objek JSON`);
   }
   if (out === 'formasi.js') {
     if (!Array.isArray(parsed.rows) || parsed.rows.length === 0) {
       throw new Error('Upstream formasi.rows kosong — skip overwrite demi keamanan');
+    }
+    if (prevRows >= 1000 && parsed.rows.length < prevRows * 0.7 && !process.argv.includes('--force')) {
+      throw new Error(`Upstream formasi turun drastis (${parsed.rows.length} dari ${prevRows} baris) — skip overwrite; jalankan dengan --force bila memang benar`);
     }
     if (!parsed.dict || !Array.isArray(parsed.dict.instansi) || !Array.isArray(parsed.dict.jabatan)) {
       throw new Error('formasi.dict tidak lengkap');
@@ -43,18 +46,22 @@ function validatePayload(out, parsed) {
   }
 }
 
-async function fetchWithRetry(url, retries = 3) {
+async function fetchWithRetry(url, retries = 3, { type = 'text', timeoutMs = 90_000 } = {}) {
   for (let attempt = 1; attempt <= retries; attempt++) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 25_000);
       const res = await fetch(url, { signal: controller.signal });
-      clearTimeout(timer);
-      if (res.ok) return res;
-      if (attempt === retries) throw new Error(`HTTP ${res.status} on ${url}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status} on ${url}`);
+      const body = type === 'buffer'
+        ? Buffer.from(await res.arrayBuffer())
+        : await res.text();
+      return { ok: true, status: res.status, headers: res.headers, body };
     } catch (err) {
       if (attempt === retries) throw err;
       await new Promise(r => setTimeout(r, 1500 * attempt));
+    } finally {
+      clearTimeout(timer);
     }
   }
 }
@@ -188,15 +195,25 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   await mkdir(dataDir, { recursive: true });
   await mkdir(logoDir, { recursive: true });
 
+  let prevRows = 0;
+  try {
+    const formasiPath = resolve(dataDir, 'formasi.js');
+    if (await exists(formasiPath)) {
+      const ctx = { window: {} };
+      vm.runInNewContext(await readFile(formasiPath, 'utf8'), ctx);
+      prevRows = ctx.window.__CASN_FORMASI__?.rows?.length || 0;
+    }
+  } catch {}
+
   let formasiObj = null;
   let tahapanObj = null;
 
   for (const item of FILES) {
     try {
-      const res = await fetchWithRetry(item.url);
-      const text = (await res.text()).trim();
+      const { body } = await fetchWithRetry(item.url);
+      const text = body.trim();
       const parsed = JSON.parse(text);
-      validatePayload(item.out, parsed);
+      validatePayload(item.out, parsed, { prevRows });
 
       if (item.out === 'formasi.js') formasiObj = parsed;
       if (item.out === 'tahapan.js') tahapanObj = parsed;
@@ -249,10 +266,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
       const candidates = [info.url, ...(info.fallbackUrls || [])];
       let saved = false;
       for (const candidateUrl of candidates) {
-        const res = await fetchWithRetry(candidateUrl, 2).catch(() => null);
+        const res = await fetchWithRetry(candidateUrl, 2, { type: 'buffer', timeoutMs: 30_000 }).catch(() => null);
         const ct = (res?.headers?.get('content-type') || '').toLowerCase();
         if (res && res.ok && (!ct || ct.startsWith('image/') || ct.includes('octet-stream'))) {
-          const buf = Buffer.from(await res.arrayBuffer());
+          const buf = res.body;
           if (buf.length > 200) {
             await writeFile(dst, buf);
             downloaded++;

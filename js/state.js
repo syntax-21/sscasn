@@ -410,6 +410,9 @@ const numFmt = new Intl.NumberFormat('id-ID');
 function fmtNum(n) {
   return numFmt.format(Number(n) || 0);
 }
+function fmtPct(n) {
+  return Number(n || 0).toLocaleString('id-ID', { maximumFractionDigits: 1 });
+}
 
 function fmtRp(n) {
   if (n == null || Number.isNaN(Number(n))) return '—';
@@ -479,23 +482,23 @@ function getStageStatus(mulaiStr, akhirStr, now = new Date()) {
   const end = parseDT(akhirStr);
   if (!start || !end) return { code: 'upcoming', label: 'Terjadwal', countdown: '' };
 
-  const dayMs = 86_400_000;
+  const wibDay = (d) => Math.floor((d.getTime() + 7 * 3_600_000) / 86_400_000);
   if (now > end) {
     return { code: 'done', label: 'Selesai', countdown: '' };
   }
   if (now >= start && now <= end) {
-    const daysLeft = Math.max(0, Math.ceil((end - now) / dayMs));
+    const daysLeft = wibDay(end) - wibDay(now);
     return {
       code: 'live',
       label: 'Berlangsung',
-      countdown: daysLeft === 0 ? 'Berakhir hari ini' : `Sisa ${daysLeft} hari`
+      countdown: daysLeft <= 0 ? 'Berakhir hari ini' : `Sisa ${daysLeft} hari`
     };
   }
-  const daysTo = Math.max(1, Math.ceil((start - now) / dayMs));
+  const daysTo = wibDay(start) - wibDay(now);
   return {
     code: 'upcoming',
     label: 'Akan Datang',
-    countdown: `H-${daysTo}`
+    countdown: daysTo <= 0 ? 'Mulai hari ini' : `H-${daysTo}`
   };
 }
 
@@ -535,10 +538,26 @@ function sortJenjangTokens(tokens) {
 }
 
 // LocalStorage helpers
-function loadLS(key, fallback) {
+const isPlainObj = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
+function normalizeProfile(raw) {
+  const base = { active: false, usia: '', jurusan: [], minGaji: '' };
+  if (!isPlainObj(raw)) return base;
+  return {
+    ...base,
+    ...raw,
+    active: Boolean(raw.active),
+    usia: raw.usia == null ? '' : String(raw.usia),
+    minGaji: raw.minGaji == null ? '' : String(raw.minGaji),
+    jurusan: Array.isArray(raw.jurusan) ? raw.jurusan.filter(Number.isInteger) : []
+  };
+}
+function loadLS(key, fallback, validate) {
   try {
     const raw = localStorage.getItem('casnhub:' + key);
-    return raw ? JSON.parse(raw) : fallback;
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw);
+    if (validate && !validate(parsed)) return fallback;
+    return parsed;
   } catch {
     return fallback;
   }
@@ -556,6 +575,7 @@ const defaultFilters = () => ({
   jenis: '',
   instCat: 'all', // all | kementerian | lembaga
   instansi: '',
+  jab: '',
   prov: '',
   includePusat: false,
   kab: '',
@@ -608,12 +628,12 @@ const store = {
   kabList: [],
 
   // Persisted user data
-  favorites: new Set(loadLS('favorites', [])),
-  compareIds: loadLS('compareIds', []),
-  profile: loadLS('profile', { active: false, usia: '', jurusan: [], minGaji: '' }),
-  checklists: loadLS('checklists', {}),
-  globalDocs: new Set(loadLS('globalDocs', [])),
-  notes: loadLS('notes', {}),
+  favorites: new Set(loadLS('favorites', [], Array.isArray)),
+  compareIds: loadLS('compareIds', [], Array.isArray).filter(x => typeof x === 'string'),
+  profile: normalizeProfile(loadLS('profile', null, isPlainObj)),
+  checklists: loadLS('checklists', {}, isPlainObj),
+  globalDocs: new Set(loadLS('globalDocs', [], Array.isArray)),
+  notes: loadLS('notes', {}, isPlainObj),
 
   // UI state
   route: 'jelajah',
@@ -668,9 +688,13 @@ const store = {
       this.compareIds.splice(idx, 1);
       showToast('Dihapus dari daftar Bandingkan');
     } else {
-      if (this.compareIds.length >= 4) {
+      const valid = this.loaded ? this.compareIds.filter(x => this.rowMap.has(x)) : this.compareIds;
+      if (valid.length >= 4) {
         showToast('Maksimal 4 formasi untuk dibandingkan sekaligus');
         return;
+      }
+      if (valid.length !== this.compareIds.length) {
+        this.compareIds = valid;
       }
       this.compareIds.push(id);
       showToast(`Ditambahkan ke Bandingkan (${this.compareIds.length}/4)`);
@@ -869,8 +893,8 @@ function getEffectiveFilters() {
   return { effJur, effUsia, effMinGaji, effMaxGaji };
 }
 
-function buildHashString() {
-  const route = store.route || 'jelajah';
+function buildHashString(route = store.route || 'jelajah') {
+  route = route || 'jelajah';
   const params = new URLSearchParams();
 
   if (route === 'jelajah') {
@@ -881,6 +905,7 @@ function buildHashString() {
     if (f.jenis !== '') params.set('jen', f.jenis);
     if (f.instCat && f.instCat !== 'all') params.set('icat', f.instCat);
     if (f.instansi !== '') params.set('inst', f.instansi);
+    if (f.jab !== '') params.set('jab', f.jab);
     if (f.prov !== '') params.set('prov', f.prov);
     if (f.includePusat) params.set('pusat', '1');
     if (f.kab !== '') params.set('kab', f.kab);
@@ -922,6 +947,36 @@ function buildHashString() {
   return '#' + route + (qs ? '?' + qs : '');
 }
 
+function getJelajahHash() {
+  return buildHashString('jelajah');
+}
+
+function sanitizeStateAgainstData() {
+  if (!store.loaded || !store.dict) return;
+  const d = store.dict;
+  const f = store.filters;
+  const validIdx = (val, arr) => {
+    if (val === '') return '';
+    if (!/^\d+$/.test(String(val))) return '';
+    const n = Number(val);
+    return Array.isArray(arr) && n >= 0 && n < arr.length ? String(n) : '';
+  };
+  f.instansi = validIdx(f.instansi, d.instansi);
+  f.pengadaan = validIdx(f.pengadaan, d.pengadaan);
+  f.jenis = validIdx(f.jenis, d.jenis);
+  f.event = validIdx(f.event, d.events);
+  f.jab = validIdx(f.jab, d.jabatan);
+  if (f.kab !== '') {
+    if (!/^\d+$/.test(String(f.kab)) || !store.kabMap.has(Number(f.kab))) f.kab = '';
+  }
+  if (Array.isArray(f.jurusan) && Array.isArray(d.jurusan)) {
+    f.jurusan = f.jurusan.filter(n => Number.isInteger(n) && n >= 0 && n < d.jurusan.length);
+  }
+  if (store.analitik.jurusanIdx !== '') {
+    store.analitik.jurusanIdx = validIdx(store.analitik.jurusanIdx, d.jurusan);
+  }
+}
+
 let isApplyingHash = false;
 function syncHashFromState(push = false) {
   if (isApplyingHash || typeof window === 'undefined' || !window.location) return;
@@ -950,45 +1005,67 @@ function applyHashToState(hashStr = (typeof window !== 'undefined' ? window.loca
   isApplyingHash = true;
   try {
     store.route = route;
-    if (route === 'jelajah' && qIdx >= 0) {
+    if (route === 'jelajah') {
       const next = defaultFilters();
-      if (params.has('q')) next.q = params.get('q') || '';
-      if (params.has('ev')) next.event = params.get('ev') || '';
-      if (params.has('peng')) next.pengadaan = params.get('peng') || '';
-      if (params.has('jen')) next.jenis = params.get('jen') || '';
-      if (['all', 'kementerian', 'lembaga'].includes(params.get('icat'))) next.instCat = params.get('icat');
-      if (params.has('inst')) next.instansi = params.get('inst') || '';
-      if (params.has('prov')) next.prov = params.get('prov') || '';
-      if (params.get('pusat') === '1') next.includePusat = true;
-      if (params.has('kab')) next.kab = params.get('kab') || '';
-      if (params.has('gp')) next.gp = params.get('gp') || '';
-      if (params.has('jur')) {
-        next.jurusan = params.get('jur').split(',').map(Number).filter(n => Number.isInteger(n) && n >= 0);
+      if (qIdx >= 0) {
+        if (params.has('q')) next.q = params.get('q') || '';
+        const evRaw = params.get('ev');
+        if (evRaw != null && /^\d+$/.test(evRaw)) next.event = evRaw;
+        const pengRaw = params.get('peng');
+        if (pengRaw != null && /^\d+$/.test(pengRaw)) next.pengadaan = pengRaw;
+        const jenRaw = params.get('jen');
+        if (jenRaw != null && /^\d+$/.test(jenRaw)) next.jenis = jenRaw;
+        if (['all', 'kementerian', 'lembaga'].includes(params.get('icat'))) next.instCat = params.get('icat');
+        const instRaw = params.get('inst');
+        if (instRaw != null && /^\d+$/.test(instRaw)) next.instansi = instRaw;
+        const jabRaw = params.get('jab');
+        if (jabRaw != null && /^\d+$/.test(jabRaw)) next.jab = jabRaw;
+        const provRaw = params.get('prov');
+        if (provRaw === '-1') next.prov = '-1';
+        else if (provRaw != null && /^\d+$/.test(provRaw)) {
+          const pv = Number(provRaw);
+          if (pv >= 0 && pv < PROVINCES.length) next.prov = String(pv);
+        }
+        if (params.get('pusat') === '1') next.includePusat = true;
+        const kabRaw = params.get('kab');
+        if (kabRaw != null && /^\d+$/.test(kabRaw)) next.kab = kabRaw;
+        if (params.has('gp')) next.gp = params.get('gp') || '';
+        if (params.has('jur')) {
+          next.jurusan = params.get('jur')
+            .split(',')
+            .filter(s => s.trim() !== '')
+            .map(Number)
+            .filter(n => Number.isInteger(n) && n >= 0);
+        }
+        if (params.get('nojur') === '1') next.includeNoJur = true;
+        if (params.get('dis') === '1') next.onlyDisabilitas = true;
+        const usiaRaw = params.get('usia');
+        if (usiaRaw != null && /^\d{1,3}$/.test(usiaRaw)) next.usia = usiaRaw;
+        const gajiRaw = params.get('gaji');
+        if (gajiRaw != null && /^\d+$/.test(gajiRaw)) next.minGaji = gajiRaw;
+        const maxGajiRaw = params.get('maxgaji');
+        if (maxGajiRaw != null && /^\d+$/.test(maxGajiRaw)) next.maxGaji = maxGajiRaw;
+        if (params.get('sal') === '1') next.onlyWithSalary = true;
+        if (['all', 'no', 'yes'].includes(params.get('str'))) next.strMode = params.get('str');
+        if (['all', 'no', 'yes'].includes(params.get('toefl'))) next.toeflMode = params.get('toefl');
+        if (AKREDITASI_FILTER_VALUES.includes(params.get('akr'))) next.akreditasi = params.get('akr');
+        if (params.get('upd') === '1') next.onlyLatestUpdate = true;
+        if (['all', 'full_cat', 'non_cat', 'mixed', 'unknown'].includes(params.get('met'))) next.metode = params.get('met');
+        if (['salary_desc', 'salary_asc', 'slots_desc', 'age_desc', 'name_asc'].includes(params.get('sort'))) {
+          next.sort = params.get('sort');
+        }
+        if (['cards', 'table', 'grouped'].includes(params.get('view'))) next.viewMode = params.get('view');
+        const pg = Number(params.get('page'));
+        if (Number.isInteger(pg) && pg >= 1) next.page = pg;
+        const ps = Number(params.get('ps'));
+        if ([30, 60, 100].includes(ps)) next.pageSize = ps;
       }
-      if (params.get('nojur') === '1') next.includeNoJur = true;
-      if (params.get('dis') === '1') next.onlyDisabilitas = true;
-      if (params.has('usia')) next.usia = params.get('usia') || '';
-      if (params.has('gaji')) next.minGaji = params.get('gaji') || '';
-      if (params.has('maxgaji')) next.maxGaji = params.get('maxgaji') || '';
-      if (params.get('sal') === '1') next.onlyWithSalary = true;
-      if (['all', 'no', 'yes'].includes(params.get('str'))) next.strMode = params.get('str');
-      if (['all', 'no', 'yes'].includes(params.get('toefl'))) next.toeflMode = params.get('toefl');
-      if (AKREDITASI_FILTER_VALUES.includes(params.get('akr'))) next.akreditasi = params.get('akr');
-      if (params.get('upd') === '1') next.onlyLatestUpdate = true;
-      if (['all', 'full_cat', 'non_cat', 'mixed', 'unknown'].includes(params.get('met'))) next.metode = params.get('met');
-      if (['salary_desc', 'salary_asc', 'slots_desc', 'age_desc', 'name_asc'].includes(params.get('sort'))) {
-        next.sort = params.get('sort');
-      }
-      if (['cards', 'table', 'grouped'].includes(params.get('view'))) next.viewMode = params.get('view');
-      const pg = Number(params.get('page'));
-      if (Number.isInteger(pg) && pg >= 1) next.page = pg;
-      const ps = Number(params.get('ps'));
-      if ([30, 60, 100].includes(ps)) next.pageSize = ps;
       store.filters = next;
-      store.drawerId = params.get('id') || null;
+      store.drawerId = qIdx >= 0 ? (params.get('id') || null) : null;
     } else if (route === 'analitik' && qIdx >= 0) {
       store.analitik.metric = params.get('metric') === 'formasi' ? 'formasi' : 'kebutuhan';
-      store.analitik.jurusanIdx = params.get('jur') || '';
+      const anJur = params.get('jur');
+      store.analitik.jurusanIdx = anJur != null && /^\d+$/.test(anJur) ? anJur : '';
       store.drawerId = null;
     } else if (route === 'linimasa' && qIdx >= 0) {
       store.linimasa = {
@@ -1008,6 +1085,7 @@ function applyHashToState(hashStr = (typeof window !== 'undefined' ? window.loca
     } else {
       store.drawerId = params.get('id') || null;
     }
+    sanitizeStateAgainstData();
   } finally {
     isApplyingHash = false;
   }
@@ -1069,11 +1147,50 @@ function showToast(msg) {
 }
 
 const FOCUSABLE_SEL = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const FOCUS_KEY_ATTRS = [
+  'data-req-idx', 'data-doc-cat', 'data-pick-jur', 'data-rem-jur',
+  'data-pm-pick', 'data-pm-rem', 'data-fav-id', 'data-cmp-id',
+  'data-open-id', 'data-switch-row', 'data-expand-inst'
+];
 const activeTrapStack = [];
+
+function getFocusKey(el) {
+  if (!el) return null;
+  if (el.id) {
+    const safeId = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(el.id) : el.id;
+    return '#' + safeId;
+  }
+  if (typeof el.getAttribute === 'function') {
+    for (const attr of FOCUS_KEY_ATTRS) {
+      const val = el.getAttribute(attr);
+      if (val != null && val !== '') {
+        return `[${attr}="${String(val).replace(/"/g, '\\"')}"]`;
+      }
+    }
+  }
+  return null;
+}
+
+function captureFocusKey(container) {
+  if (typeof document === 'undefined' || !container) return null;
+  const active = document.activeElement;
+  if (!active || active === document.body) return null;
+  if (typeof container.contains !== 'function' || !container.contains(active)) return null;
+  return getFocusKey(active);
+}
+
+function restoreFocusKey(container, key, fallbackSel) {
+  if (!container || !key) return;
+  const target = container.querySelector(key) || (fallbackSel ? container.querySelector(fallbackSel) : null);
+  if (target && typeof target.focus === 'function') {
+    target.focus({ preventScroll: true });
+  }
+}
 
 function activateFocusTrap(container) {
   if (!container || typeof document === 'undefined') return;
   const prevFocus = document.activeElement;
+  const prevFocusKey = prevFocus ? getFocusKey(prevFocus) : null;
   const onKeyDown = (e) => {
     if (e.key !== 'Tab') return;
     const focusables = [...container.querySelectorAll(FOCUSABLE_SEL)].filter(el => el.offsetParent !== null || el === document.activeElement);
@@ -1089,10 +1206,11 @@ function activateFocusTrap(container) {
     }
   };
   container.addEventListener('keydown', onKeyDown);
-  activeTrapStack.push({ container, prevFocus, onKeyDown });
+  activeTrapStack.push({ container, prevFocus, prevFocusKey, onKeyDown });
   setTimeout(() => {
     const first = container.querySelector(FOCUSABLE_SEL);
-    if (first && !container.contains(document.activeElement)) first.focus();
+    const isInside = typeof container.contains === 'function' && container.contains(document.activeElement);
+    if (first && !isInside) first.focus();
   }, 20);
 }
 
@@ -1103,6 +1221,9 @@ function releaseFocusTrap(container) {
   entry.container.removeEventListener('keydown', entry.onKeyDown);
   if (entry.prevFocus && typeof entry.prevFocus.focus === 'function' && entry.prevFocus.isConnected) {
     entry.prevFocus.focus();
+  } else if (entry.prevFocusKey && typeof document !== 'undefined' && typeof document.querySelector === 'function') {
+    const target = document.querySelector(entry.prevFocusKey);
+    if (target && typeof target.focus === 'function') target.focus();
   }
 }
 
@@ -1700,6 +1821,13 @@ async function loadAllData() {
   });
 
   store.loaded = true;
+
+  const validCompareIds = store.compareIds.filter(id => store.rowMap.has(id));
+  if (validCompareIds.length !== store.compareIds.length) {
+    store.compareIds = validCompareIds;
+    saveLS('compareIds', store.compareIds);
+  }
+  sanitizeStateAgainstData();
 }
 
 function normInstKey(str) {
@@ -1929,6 +2057,7 @@ function rowMatchesBaseFilters(r, f, effUsia, effMinGaji, effMaxGaji, tokens, di
   if (f.onlyDisabilitas && !r._isDisabilitas) return false;
   if (f.instCat && f.instCat !== 'all' && r._instCat !== f.instCat) return false;
   if (f.instansi !== '' && r.i !== Number(f.instansi)) return false;
+  if (f.jab !== '' && r.j !== Number(f.jab)) return false;
   if (f.prov !== '') {
     if (f.prov === '-1') {
       if (r._prov !== -1) return false;
@@ -2155,6 +2284,7 @@ function getGroupedRows(rows, sortMode = store.filters.sort) {
     getRowAkreditasi,
     getInstansiAkreditasi,
     fmtNum,
+    fmtPct,
     fmtRp,
     fmtRpShort,
     fmtSalaryRange,
@@ -2168,11 +2298,16 @@ function getGroupedRows(rows, sortMode = store.filters.sort) {
     getRelatedTahapan,
     getEffectiveFilters,
     buildHashString,
+    getJelajahHash,
     syncHashFromState,
     applyHashToState,
+    sanitizeStateAgainstData,
+    loadLS,
     syncBodyScrollLock,
     copyTextToClipboard,
     showToast,
+    captureFocusKey,
+    restoreFocusKey,
     activateFocusTrap,
     releaseFocusTrap,
     bindActivate,
