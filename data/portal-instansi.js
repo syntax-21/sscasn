@@ -25,8 +25,15 @@ window.__CASN_PORTALS__ = {
       ],
       "portal": "https://kemdiktisaintek.go.id/",
       "casnUrl": "https://osdm.kemdiktisaintek.go.id/pengadaan",
-      "pdfUrl": "",
-      "pdfs": []
+      "pdfUrl": "https://osdm.kemdiktisaintek.go.id/pengadaan/uploads/jalur/PENGUMUMAN-SELEKSI-PENERIMAAN-CPNS-KEMDIKTISAINTEK-TA-2026-u-f63a099f0098.pdf",
+      "pdfs": [
+        {
+          "title": "Pengumuman Seleksi Penerimaan CPNS Kemdiktisaintek TA 2026",
+          "url": "https://osdm.kemdiktisaintek.go.id/pengadaan/uploads/jalur/PENGUMUMAN-SELEKSI-PENERIMAAN-CPNS-KEMDIKTISAINTEK-TA-2026-u-f63a099f0098.pdf",
+          "downloadUrl": "https://osdm.kemdiktisaintek.go.id/pengadaan/uploads/jalur/PENGUMUMAN-SELEKSI-PENERIMAAN-CPNS-KEMDIKTISAINTEK-TA-2026-u-f63a099f0098.pdf",
+          "kind": "pdf"
+        }
+      ]
     },
     {
       "short": "Kemenkes",
@@ -41,8 +48,8 @@ window.__CASN_PORTALS__ = {
       "pdfs": [
         {
           "title": "Perbaikan Atas Informasi Penyesuaian Kualdik pada Pengadaan CPNS 2026",
-          "url": "https://casn.kemkes.go.id/pengumuman/berkas/Perbaikan_Atas_Informasi_Penyesuaian_Kualdik_pada_Pengadaan_CPNS_2026.pdf",
-          "downloadUrl": "https://casn.kemkes.go.id/pengumuman/berkas/Perbaikan_Atas_Informasi_Penyesuaian_Kualdik_pada_Pengadaan_CPNS_2026.pdf",
+          "url": "https://casn.kemkes.go.id/documents26/cpns/Perbaikan_Atas_Informasi_Penyesuaian_Kualdik_pada_Pengadaan_CPNS_2026.pdf",
+          "downloadUrl": "https://casn.kemkes.go.id/documents26/cpns/Perbaikan_Atas_Informasi_Penyesuaian_Kualdik_pada_Pengadaan_CPNS_2026.pdf",
           "kind": "pdf"
         },
         {
@@ -53,8 +60,8 @@ window.__CASN_PORTALS__ = {
         },
         {
           "title": "Lampiran 2 SE Persyaratan Kualdik dan STR CPNS 2026",
-          "url": "https://casn.kemkes.go.id/pengumuman/berkas/Lampiran_2_SE_Persyaratan_Kualdik_dan_STR_CPNS_2026.pdf",
-          "downloadUrl": "https://casn.kemkes.go.id/pengumuman/berkas/Lampiran_2_SE_Persyaratan_Kualdik_dan_STR_CPNS_2026.pdf",
+          "url": "https://casn.kemkes.go.id/documents26/cpns/Lampiran_2_SE_Persyaratan_Kualdik_dan_STR_CPNS_2026.pdf",
+          "downloadUrl": "https://casn.kemkes.go.id/documents26/cpns/Lampiran_2_SE_Persyaratan_Kualdik_dan_STR_CPNS_2026.pdf",
           "kind": "pdf"
         },
         {
@@ -65,8 +72,8 @@ window.__CASN_PORTALS__ = {
         },
         {
           "title": "Lampiran 1 CPNS FORMAT SURAT KETERANGAN PENYANDANG DISABILITAS",
-          "url": "https://casn.kemkes.go.id/pengumuman/berkas/Lampiran_1_CPNS_FORMAT_SURAT_KETERANGAN_PENYANDANG_DISABILITAS.pdf",
-          "downloadUrl": "https://casn.kemkes.go.id/pengumuman/berkas/Lampiran_1_CPNS_FORMAT_SURAT_KETERANGAN_PENYANDANG_DISABILITAS.pdf",
+          "url": "https://casn.kemkes.go.id/documents26/cpns/Lampiran_1_CPNS_FORMAT_SURAT_KETERANGAN_PENYANDANG_DISABILITAS.pdf",
+          "downloadUrl": "https://casn.kemkes.go.id/documents26/cpns/Lampiran_1_CPNS_FORMAT_SURAT_KETERANGAN_PENYANDANG_DISABILITAS.pdf",
           "kind": "pdf"
         }
       ]
@@ -190,30 +197,6 @@ window.__CASN_PORTALS__ = {
           "url": "https://casn.kemenkum.go.id/download/1",
           "downloadUrl": "https://casn.kemenkum.go.id/download/1",
           "kind": "pdf"
-        },
-        {
-          "title": "Pengumuman Perbaikan Hasil SKD POLTEKPIN TA 2026",
-          "url": "https://sekdin.kemenkum.go.id/files/File%20Sekdin/SKD/Pengumuman%20Perbaikan%20Hasil%20SKD%20Seleksi%20Penerimaan%20Mahasiswa%20Sekdin%20POLTEKPIN%20Kementerian%20Hukum%20T.A.%202026_lengkap.pdf",
-          "downloadUrl": "https://sekdin.kemenkum.go.id/files/File%20Sekdin/SKD/Pengumuman%20Perbaikan%20Hasil%20SKD%20Seleksi%20Penerimaan%20Mahasiswa%20Sekdin%20POLTEKPIN%20Kementerian%20Hukum%20T.A.%202026_lengkap.pdf",
-          "kind": "pdf"
-        },
-        {
-          "title": "Pembukaan Seleksi Poltekpin",
-          "url": "https://sekdin.kemenkum.go.id/files/File%20Sekdin/Pengumuman/Pengumuman%20Seleksi%20Penerimaan%20Mahasiswa%20Sekolah%20Kedinasan%20Politeknik%20Pengayoman%20Indonesia%20Kementerian%20Hukum%20T.A.%202026.pdf",
-          "downloadUrl": "https://sekdin.kemenkum.go.id/files/File%20Sekdin/Pengumuman/Pengumuman%20Seleksi%20Penerimaan%20Mahasiswa%20Sekolah%20Kedinasan%20Politeknik%20Pengayoman%20Indonesia%20Kementerian%20Hukum%20T.A.%202026.pdf",
-          "kind": "pdf"
-        },
-        {
-          "title": "Hasil Seleksi Administrasi",
-          "url": "https://sekdin.kemenkum.go.id/files/File%20Sekdin/Administrasi/Pengumuman%20Kelulusan%20Seleksi%20Administrasi%20POLTEKPIN%202026.pdf",
-          "downloadUrl": "https://sekdin.kemenkum.go.id/files/File%20Sekdin/Administrasi/Pengumuman%20Kelulusan%20Seleksi%20Administrasi%20POLTEKPIN%202026.pdf",
-          "kind": "pdf"
-        },
-        {
-          "title": "Hasil Pasca Masa Sanggah",
-          "url": "https://sekdin.kemenkum.go.id/files/File%20Sekdin/Administrasi/Pengumuman%20Kelulusan%20Seleksi%20Administrasi%20Pasca%20Masa%20Sanggah%20POLTEKPIN%202026_lengkap.pdf",
-          "downloadUrl": "https://sekdin.kemenkum.go.id/files/File%20Sekdin/Administrasi/Pengumuman%20Kelulusan%20Seleksi%20Administrasi%20Pasca%20Masa%20Sanggah%20POLTEKPIN%202026_lengkap.pdf",
-          "kind": "pdf"
         }
       ]
     },
@@ -317,12 +300,6 @@ window.__CASN_PORTALS__ = {
           "kind": "pdf"
         },
         {
-          "title": "Lampiran 1 - Daftar Peserta Alokasi Pemerintah Dengan Perjanjian Kerja (PPPK) Paruh Waktu BPS",
-          "url": "https://casn.bps.go.id/assets/docs/pppk-pw/Lampiran_1_Daftar_Peserta_Alokasi_PPPK_Paruh_Waktu_BPS.pdf",
-          "downloadUrl": "https://casn.bps.go.id/assets/docs/pppk-pw/Lampiran_1_Daftar_Peserta_Alokasi_PPPK_Paruh_Waktu_BPS.pdf",
-          "kind": "pdf"
-        },
-        {
           "title": "Pengumuman dan Lampiran",
           "url": "https://drive.google.com/file/d/1ussV2eNLPJk-Y_0uhpkfMuz7PDK3j82u/view",
           "downloadUrl": "https://drive.google.com/uc?export=download&id=1ussV2eNLPJk-Y_0uhpkfMuz7PDK3j82u",
@@ -361,7 +338,7 @@ window.__CASN_PORTALS__ = {
           "kind": "pdf"
         },
         {
-          "title": "KepmenPANRB No. 674 Tahun 2026 (Kebutuhan Kementan)",
+          "title": "KepmenPANRB No. 674 Tahun 2026 (Mekanisme Seleksi & NAB SKD PNS 2026)",
           "url": "https://casn.pertanian.go.id/berkas/01a217a8-9b51-7758-9154-2bc118959bc9/2026kepmenpanrb674.pdf",
           "downloadUrl": "https://casn.pertanian.go.id/berkas/01a217a8-9b51-7758-9154-2bc118959bc9/2026kepmenpanrb674.pdf",
           "kind": "pdf"
@@ -594,7 +571,7 @@ window.__CASN_PORTALS__ = {
         "Polri",
         "Kepolisian Negara Republik Indonesia"
       ],
-      "portal": "",
+      "portal": "https://polri.go.id/",
       "casnUrl": "",
       "pdfUrl": "https://drive.google.com/drive/folders/1yAzAmppXB4_e5RJSfW8aWE8ih-iSUCFO?usp=sharing",
       "pdfs": [
@@ -621,14 +598,7 @@ window.__CASN_PORTALS__ = {
       "portal": "https://www.bin.go.id/",
       "casnUrl": "https://www.bin.go.id/",
       "pdfUrl": "",
-      "pdfs": [
-        {
-          "title": "Format Surat Lamaran Seleksi PTB STIN / BIN 2026",
-          "url": "https://ptb.stin.ac.id/api/download?path=%2Fuploads%2FSURAT_LAMARAN_CALON_PESERTA_SELEKSI_2026_9c70e1822d.pdf",
-          "downloadUrl": "https://ptb.stin.ac.id/api/download?path=%2Fuploads%2FSURAT_LAMARAN_CALON_PESERTA_SELEKSI_2026_9c70e1822d.pdf",
-          "kind": "pdf"
-        }
-      ]
+      "pdfs": []
     },
     {
       "short": "Kemenpora",

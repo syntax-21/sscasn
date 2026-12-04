@@ -26,12 +26,13 @@ window.__CASN_METODE__ = {
     "Badan Intelijen Negara": {
       "mode": "non_cat",
       "nomorPengumuman": "PENG-01/PANSEL CPNS/XI/2026",
-      "catatan": "SKB dilaksanakan terpusat di Jakarta meliputi CAT BKN serta SKB Tambahan Non-CAT (Psikologi, Kesehatan Fisik/Medis & Kesegaran Jasmani, Wawancara/Mental Ideologi, dan Pantukhir).",
+      "catatan": "SKB dilaksanakan terpusat di Jakarta meliputi CAT BKN serta SKB Tambahan Non-CAT (Psikologi yang menggugurkan, Pemeriksaan Bakat & Minat, Kesehatan Fisik/Medis/Jiwa & Kesegaran Jasmani, Wawancara/Mental Ideologi, dan Pantukhir).",
       "sumber": "https://www.bin.go.id/",
       "skbItems": [
         { "nama": "SKB Substansi Jabatan (CAT BKN)", "bobot": "Utama", "menggugurkan": false },
-        { "nama": "Tes Psikologi", "bobot": "Non-CAT", "menggugurkan": false, "catatan": "Kecerdasan, sikap kerja, kehidupan perasaan, penyesuaian sosial" },
-        { "nama": "Kesehatan Fisik/Medis & Kesegaran Jasmani", "bobot": "Non-CAT", "menggugurkan": true },
+        { "nama": "Tes Psikologi", "bobot": "Non-CAT", "menggugurkan": true, "catatan": "Bersifat menggugurkan; kecerdasan, sikap kerja, kehidupan perasaan, penyesuaian sosial" },
+        { "nama": "Pemeriksaan Bakat & Minat", "bobot": "Non-CAT", "menggugurkan": false, "catatan": "Tidak menggugurkan; bahan pertimbangan Pantukhir" },
+        { "nama": "Kesehatan Fisik/Medis/Jiwa & Kesegaran Jasmani", "bobot": "Non-CAT", "menggugurkan": true },
         { "nama": "Wawancara / Mental Ideologi & Pantukhir", "bobot": "Non-CAT", "menggugurkan": true }
       ],
       "syaratKhusus": [
@@ -120,6 +121,7 @@ window.__CASN_METODE__ = {
       ],
       "syaratKhusus": [
         "Tidak buta warna (baik parsial maupun total) — wajib unggah Surat Keterangan Tidak Buta Warna",
+        "Nilai rapor Matematika & Bahasa Inggris minimal 80 (semester I–VI)",
         "Seluruh formasi CPNS BSSN 2026 berjenjang SLTA/SMK sederajat (tidak membutuhkan akreditasi perguruan tinggi)"
       ],
       "akreditasi": {
@@ -132,13 +134,13 @@ window.__CASN_METODE__ = {
     "Kejaksaan Republik Indonesia": {
       "mode": "non_cat",
       "nomorPengumuman": "PENG-1/C/Cp.2/11/2026",
-      "catatan": "SKB meliputi CAT BKN (50%), Tes Praktik Kerja (40%), Tes Wawancara (10%), serta Tes Kesehatan Jasmani & Jiwa yang bersifat menggugurkan.",
+      "catatan": "SKB meliputi CAT BKN (50%), Tes Praktik Kerja (40%), Tes Wawancara (10%), serta Tes Kesehatan (Jasmani & Jiwa) dan Psikotes dengan sistem MS/TMS yang bersifat menggugurkan.",
       "sumber": "https://rekrutmen.kejaksaan.go.id/media/pengumuman/2026/PENG-1_2026_Pengadaan_CPNS_2026_signed.pdf",
       "skbItems": [
         { "nama": "SKB CAT BKN", "bobot": "50%", "menggugurkan": false },
         { "nama": "Tes Praktik Kerja", "bobot": "40%", "menggugurkan": false, "catatan": "Simulasi telaah perkara / keamanan informasi / komputer / uji kasus nakes" },
         { "nama": "Tes Wawancara", "bobot": "10%", "menggugurkan": false },
-        { "nama": "Tes Kesehatan (Jasmani & Jiwa)", "bobot": "Sistem Gugur", "menggugurkan": true }
+        { "nama": "Tes Kesehatan (Jasmani & Jiwa) & Psikotes", "bobot": "Sistem Gugur (MS/TMS)", "menggugurkan": true }
       ],
       "syaratKhusus": [
         "Akreditasi PT & Prodi: Umum & Disabilitas min. B/Sangat Baik, Cum Laude A/Unggul, Putra/Putri Papua cukup Terakreditasi",
@@ -200,10 +202,10 @@ window.__CASN_METODE__ = {
     "Kementerian Hukum": {
       "mode": "full_cat",
       "nomorPengumuman": "SEK.2-KP.02.01-326",
-      "catatan": "SKB Full CAT BKN (100%): 100 butir soal, durasi 90 menit, skor maksimal 500 — tanpa SKB tambahan Non-CAT.",
+      "catatan": "SKB Full CAT BKN (100%) tanpa SKB tambahan Non-CAT. Integrasi akhir SKD 40% + SKB 60%.",
       "sumber": "https://casn.kemenkum.go.id/download/1",
       "skbItems": [
-        { "nama": "SKB CAT BKN", "bobot": "100%", "menggugurkan": false, "catatan": "100 soal, 90 menit, nilai maks. 500" }
+        { "nama": "SKB CAT BKN", "bobot": "100%", "menggugurkan": false, "catatan": "Tanpa tes tambahan Non-CAT" }
       ],
       "syaratKhusus": [
         "IPK minimal 2,75 (Umum) dengan PT & Prodi terakreditasi BAN-PT saat kelulusan (tanpa peringkat minimal)",
@@ -263,15 +265,16 @@ window.__CASN_METODE__ = {
     "Kementerian Kehutanan": {
       "mode": "non_cat",
       "nomorPengumuman": "PG.2/MENHUT-SETJEN/ROSDM/PEG.02/11/2026",
-      "catatan": "SKB gabungan CAT BKN (50–60%) dan SKB Tambahan Non-CAT Kesamaptaan (30–40%) serta pemeriksaan kesehatan (MS/TMS) untuk jabatan lapangan seperti Polisi Kehutanan & Manggala Agni; tersedia afirmasi +10% sertifikat kompetensi bidang kehutanan/karhutla.",
+      "catatan": "SKB jabatan lapangan menggabungkan CAT BKN dan Kesamaptaan (Polhut Ahli Pertama: CAT 60% + Samapta 30%; Polhut Terampil/Pemula & Manggala Agni: CAT 50% + Samapta 40%) serta pemeriksaan kesehatan (MS/TMS); tersedia tambahan/komponen 10% sertifikat kompetensi bidang kehutanan/karhutla (cek rincian bobot tiap jabatan di PDF resmi).",
       "sumber": "https://casn.kehutanan.go.id/",
       "skbItems": [
-        { "nama": "SKB Substansi Jabatan (CAT BKN)", "bobot": "50–60%", "menggugurkan": false },
-        { "nama": "Tes Kesamaptaan (Jabatan Lapangan)", "bobot": "30–40%", "menggugurkan": false },
+        { "nama": "SKB Substansi Jabatan (CAT BKN)", "bobot": "50–60%", "menggugurkan": false, "catatan": "Ahli Pertama 60%; Terampil/Pemula 50%" },
+        { "nama": "Tes Kesamaptaan (Jabatan Lapangan)", "bobot": "30–40%", "menggugurkan": false, "catatan": "Ahli Pertama 30%; Terampil/Pemula 40%" },
         { "nama": "Pemeriksaan Kesehatan Jasmani", "bobot": "MS / TMS", "menggugurkan": true },
-        { "nama": "Afirmasi Sertifikat Kompetensi Kehutanan/Karhutla", "bobot": "+10% SKB", "menggugurkan": false, "catatan": "Bagi jabatan tertentu (Polhut, Manggala Agni, PEH, Penyuluh, Perawat Satwa)" }
+        { "nama": "Sertifikat Kompetensi Kehutanan/Karhutla", "bobot": "+10% SKB", "menggugurkan": false, "catatan": "Bagi jabatan tertentu (Polhut, Manggala Agni, PEH, Penyuluh, Perawat Satwa); cek PDF resmi" }
       ],
       "syaratKhusus": [
+        "IPK minimal 3,00 (D-III/D-IV/S-1), 3,25 (S-2), atau nilai rata-rata ijazah 7,00 (SLTA/SMK)",
         "Jabatan lapangan (Polisi Kehutanan / Manggala Agni) mewajibkan syarat fisik, kesehatan, & kesamaptaan sesuai lampiran",
         "Lulusan PT cukup terakreditasi BAN-PT/LAM saat kelulusan (tanpa peringkat minimal); formasi SLTA/SMK tidak butuh akreditasi PT"
       ],
@@ -311,13 +314,15 @@ window.__CASN_METODE__ = {
         { "nama": "SKB CAT BKN", "bobot": "100%", "menggugurkan": false, "catatan": "Tanpa tes tambahan Non-CAT" }
       ],
       "syaratKhusus": [
-        "Buka folder PDF resmi Kemendukbangga/BKKBN untuk syarat administrasi & kepastian peringkat akreditasi per formasi"
+        "IPK minimal 3,00 (Umum), 2,75 (Putra/Putri Papua), atau 3,51 (Cum Laude)",
+        "Wajib sertifikat TOEFL ITP/Prediction ≥450 atau IELTS ≥5,0 (2 tahun terakhir; dikecualikan bagi Putra/Putri Papua)",
+        "PT & Prodi terakreditasi BAN-PT/LAM saat kelulusan (Umum: tanpa peringkat minimal; Cum Laude: A/Unggul)"
       ],
       "akreditasi": {
-        "default": "unknown",
-        "verifiedBy": "belum_terverifikasi",
+        "default": "terakreditasi",
+        "verifiedBy": "pengumuman_2026",
         "rujukan": "Pengumuman No. 7608/KP.02.02/B4/2026",
-        "catatan": "Wajib bukti akreditasi BAN-PT/PDDikti (Cum Laude: A/Unggul); buka folder PDF resmi Kemendukbangga/BKKBN untuk memastikan ada/tidaknya syarat peringkat minimal pada formasi Umum."
+        "catatan": "Jalur Umum/Disabilitas/Papua hanya mensyaratkan PT & Prodi terakreditasi BAN-PT/LAM saat kelulusan tanpa syarat peringkat minimal (Cum Laude: A/Unggul)."
       }
     },
     "Kementerian Kesehatan": {
@@ -399,11 +404,12 @@ window.__CASN_METODE__ = {
     "Kementerian Luar Negeri": {
       "mode": "non_cat",
       "nomorPengumuman": "PENGUMUMAN/00006/KP/11/2026/03",
-      "catatan": "SKB terdiri dari Substansi Jabatan CAT BKN (50%) dan SKB Tambahan Non-CAT meliputi Tes Kemampuan Bahasa Asing, Esai, Wawancara Substansi, serta Pemeriksaan Kesehatan Fisik & Psikis (sistem gugur).",
+      "catatan": "SKB terdiri dari Substansi Jabatan CAT BKN (50%), Tes Kemampuan Bahasa Asing (40%), Tes Esai & Wawancara Substansi (10%), serta Pemeriksaan Kesehatan Fisik & Psikis (sistem gugur).",
       "sumber": "https://e-casn.kemlu.go.id/assets/lib/2026/00006-PENGUMUMAN%20PEMBUKAAN%20SELEKSI%20PENGADAAN%20CPNS%20KEMLU%20TA%202026-signed.pdf",
       "skbItems": [
         { "nama": "SKB Substansi Jabatan (CAT BKN)", "bobot": "50%", "menggugurkan": false },
-        { "nama": "Tes Bahasa Asing, Esai & Wawancara Substansi", "bobot": "50%", "menggugurkan": false },
+        { "nama": "Tes Kemampuan Bahasa Asing", "bobot": "40%", "menggugurkan": false },
+        { "nama": "Tes Esai & Wawancara Substansi", "bobot": "10%", "menggugurkan": false },
         { "nama": "Pemeriksaan Kesehatan Fisik & Psikis", "bobot": "Sistem Gugur", "menggugurkan": true }
       ],
       "syaratKhusus": [
@@ -421,9 +427,9 @@ window.__CASN_METODE__ = {
       "mode": "mixed",
       "jabatanNonCat": ["guru"],
       "nonMatchMode": "unknown",
-      "nomorPengumuman": "Siaran Pers 1006/sipers/A6/XII/2026",
+      "nomorPengumuman": "26289/B/MDM.A/KP.01.01/2026",
       "catatan": "Untuk JF Guru (Sekolah Nasional Terintegrasi): SKB CAT BKN 50% + Praktik Mengajar 35% + Kemampuan Bahasa Inggris 15%. Untuk jabatan non-guru, cek lampiran di casn.kemendikdasmen.go.id.",
-      "sumber": "https://www.kemendikdasmen.go.id/download/file/2343",
+      "sumber": "https://casn.kemendikdasmen.go.id/",
       "skbGroups": [
         {
           "label": "Jabatan Fungsional Guru (Sekolah Nasional Terintegrasi)",
@@ -436,7 +442,8 @@ window.__CASN_METODE__ = {
       ],
       "syaratKhusus": [
         "Pelamar JF Guru SNT: IPK minimal 3,25 (skala 4,00) dan memiliki Sertifikat Pendidik (PPG)",
-        "Cek pengumuman lengkap formasi teknis non-guru di casn.kemendikdasmen.go.id"
+        "Pelamar jabatan non-guru (Teknis/Nakes): IPK minimal 3,00 (skala 4,00)",
+        "Cek pengumuman lengkap No. 26289/B/MDM.A/KP.01.01/2026 di casn.kemendikdasmen.go.id"
       ],
       "akreditasi": {
         "default": "unknown",
@@ -449,7 +456,7 @@ window.__CASN_METODE__ = {
       "mode": "non_cat",
       "nomorPengumuman": "4471/DST/A3/KP.01.00/2026",
       "catatan": "Membuka 10.456 formasi (Dosen, Tendik, Guru & Tendik SMA Unggul Garuda). SKB mencakup CAT BKN serta SKB Tambahan Non-CAT (Dosen: Wawancara & Microteaching; SMA Unggul Garuda: Psikotes, Microteaching, & Wawancara).",
-      "sumber": "https://osdm.kemdiktisaintek.go.id/pengadaan",
+      "sumber": "https://osdm.kemdiktisaintek.go.id/pengadaan/uploads/jalur/PENGUMUMAN-SELEKSI-PENERIMAAN-CPNS-KEMDIKTISAINTEK-TA-2026-u-f63a099f0098.pdf",
       "skbGroups": [
         {
           "label": "Jabatan Fungsional Dosen",
@@ -520,17 +527,18 @@ window.__CASN_METODE__ = {
     "Kepolisian Negara": {
       "mode": "non_cat",
       "nomorPengumuman": "Peng/33/XI/KEP./2026",
-      "catatan": "SKB terdiri dari CAT BKN (70%) dan Tes Psikologi Polri (30%), ditambah Pemeriksaan Kesehatan (Rikkes) dan Penelusuran Mental Kepribadian (PMK, nilai min. 60) yang bersifat menggugurkan.",
+      "catatan": "SKB terdiri dari CAT BKN (70%) dan Tes Psikologi Polri (30%), ditambah Pemeriksaan Kesehatan (Rikkes) dan Penelusuran Mental Kepribadian (PMK) sesuai ketentuan pada PDF PENG/33/XI/KEP./2026.",
       "sumber": "https://drive.google.com/file/d/1ROe2trdad2Tk6Vl3Uk5BUFGWZpzOP9Hf/view",
       "skbItems": [
         { "nama": "SKB CAT BKN", "bobot": "70%", "menggugurkan": false },
         { "nama": "Tes Psikologi Polri", "bobot": "30%", "menggugurkan": false },
-        { "nama": "Pemeriksaan Kesehatan (Rikkes)", "bobot": "Sistem Gugur", "menggugurkan": true },
-        { "nama": "Penelusuran Mental Kepribadian (PMK)", "bobot": "Min. 60 (Gugur)", "menggugurkan": true }
+        { "nama": "Pemeriksaan Kesehatan (Rikkes)", "bobot": "Non-CAT (cek PDF)", "menggugurkan": true },
+        { "nama": "Penelusuran Mental Kepribadian (PMK)", "bobot": "Non-CAT (cek PDF)", "menggugurkan": true }
       ],
       "syaratKhusus": [
-        "PTN/PTS & Prodi terakreditasi BAN-PT/LAM-PTKes/Pusdiknakes saat ijazah dikeluarkan tanpa syarat peringkat minimal (Cum Laude: A/Unggul)",
-        "Buka PDF resmi PENG/33/XI/KEP./2026 untuk rincian syarat tiap satuan kerja"
+        "IPK minimal 2,75 (Umum) dengan PTN/PTS & Prodi terakreditasi BAN-PT/LAM-PTKes saat lulus (Cum Laude: A/Unggul)",
+        "Tinggi badan minimal 155 cm (pria) / 150 cm (wanita) serta ketentuan fisik/bebas tato sesuai PDF PENG/33/XI/KEP./2026",
+        "Buka PDF resmi PENG/33/XI/KEP./2026 untuk rincian ambang batas & syarat tiap satuan kerja"
       ],
       "akreditasi": {
         "default": "terakreditasi",
@@ -573,10 +581,10 @@ window.__CASN_METODE__ = {
         }
       ],
       "syaratKhusus": [
-        "IPK minimal 2,75–3,00 sesuai jabatan (Calon Hakim Agama & jabatan tertentu min. 3,00)",
+        "IPK minimal 2,75–3,00 sesuai jabatan (Calon Hakim min. 3,00; jabatan lain min. 2,75; SLTA rata-rata 7,0)",
         "Pelamar PT cukup terakreditasi BAN-PT/PDDikti tanpa syarat peringkat minimal; Pengamanan Persidangan SLTA tidak butuh akreditasi PT",
-        "Sertifikat TOEFL PBT/ITP ≥475, iBT ≥45–50, atau IELTS ≥5,0 sesuai jabatan",
-        "Pengamanan Persidangan: belum pernah menikah, tinggi badan/IMT dokter pemerintah, sertifikat bela diri diutamakan"
+        "Sertifikat TOEFL: Calon Hakim ITP ≥475 / iBT ≥50 / IELTS ≥5,0; S-1/D-III lainnya ITP ≥450 / iBT ≥45 (Pengamanan Persidangan tanpa TOEFL)",
+        "Pengamanan Persidangan: maks. 25 th, belum pernah menikah, tinggi badan (♂165 / ♀158 cm) & IMT dokter pemerintah, sertifikat bela diri diutamakan"
       ],
       "akreditasi": {
         "default": "terakreditasi",

@@ -16,10 +16,10 @@ const tahapanPath = resolve(dataDir, 'tahapan.js');
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36';
 const FETCH_TIMEOUT_MS = 14_000;
 
-const KEYWORDS_CASN = /\b(cpns|casn|pppk|rekrutmen|pengadaan|formasi|seleksi|penerimaan|lowongan|persyaratan|rincian|lampiran|kebutuhan|kelulusan|administrasi|kualdik|poltekpin|kedinasan|surat\s+pernyataan|surat\s+lamaran)\b/i;
-const KEYWORDS_STRICT_PDF = /(cpns|casn|pppk|rekrutmen|pengadaan|formasi|seleksi|penerimaan|lowongan|kualdik|poltekpin|kedinasan|sekolah\s+rakyat|sekolah\s+nasional|surat[\s_-]+pernyataan|surat[\s_-]+lamaran|alokasi[\s_-]+kebutuhan)/i;
-const KEYWORDS_EXCLUDE = /(buku[\s_-]+putih|rencana[\s_-]+strategis|lkjip|lakip|lakin|renstra|renja|dipa|rkakl|apbn|neraca|laporan[\s_-]+keuangan|laporan[\s_-]+kinerja|profil[\s_-]+kesehatan|kebijakan[\s_-]+umum|kebijakan[\s_-]+penyelenggaraan|penggerak[\s_-]+ham|daftar[\s_-]+informasi[\s_-]+publik|standar[\s_-]+pelayanan[\s_-]+informasi|ppid\.|perpres|permen[\s_-]+jakgara|wira[\s_-]+compressed|statistik|survei|buletin|majalah|jurnal|kebijakan[\s_-]+privasi|privacy|sitemap|login|register)/i;
-const DEDICATED_CASN_HOST_RE = /^(?:casn|e-casn|rekrutmen|rekrutmen-asn|sdmao|sekdin|catar|spmb|ptb|spcp|sipencatar|osdm)\./i;
+const KEYWORDS_CASN = /\b(cpns|casn|rekrutmen|pengadaan|formasi|seleksi|penerimaan|lowongan|persyaratan|rincian|lampiran|kebutuhan|kelulusan|administrasi|kualdik|surat\s+pernyataan|surat\s+lamaran)\b/i;
+const KEYWORDS_STRICT_PDF = /(cpns|casn|rekrutmen|pengadaan|formasi|seleksi|penerimaan|lowongan|kualdik|sekolah\s+nasional|surat[\s_-]+pernyataan|surat[\s_-]+lamaran|alokasi[\s_-]+kebutuhan)/i;
+const KEYWORDS_EXCLUDE = /(buku[\s_-]+putih|rencana[\s_-]+strategis|lkjip|lakip|lakin|renstra|renja|dipa|rkakl|apbn|neraca|laporan[\s_-]+keuangan|laporan[\s_-]+kinerja|profil[\s_-]+kesehatan|kebijakan[\s_-]+umum|kebijakan[\s_-]+penyelenggaraan|penggerak[\s_-]+ham|daftar[\s_-]+informasi[\s_-]+publik|standar[\s_-]+pelayanan[\s_-]+informasi|ppid\.|perpres|permen[\s_-]+jakgara|wira[\s_-]+compressed|statistik|survei|buletin|majalah|jurnal|kebijakan[\s_-]+privasi|privacy|sitemap|login|register|sekdin|poltekpin|kedinasan|ptb\.stin|\bstin\b|taruna|pppk|paruh[\s_-]+waktu)/i;
+const DEDICATED_CASN_HOST_RE = /^(?:casn|e-casn|rekrutmen|rekrutmen-asn|sdmao|osdm)\./i;
 const ANTI_BOT_RE = /(cf-turnstile|challenges\.cloudflare\.com|just a moment\.\.\.|verify you are human|g-recaptcha|hcaptcha|attention required! \| cloudflare)/i;
 
 function decodeHtmlEntities(str) {
@@ -459,6 +459,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
 
   const tahapanLinksByName = new Map();
   for (const rek of tahapanReks) {
+    if (rek.pengadaan !== 'CPNS') continue;
     const key = String(rek.instansi || '').toLowerCase().trim();
     if (!tahapanLinksByName.has(key)) tahapanLinksByName.set(key, []);
     for (const st of rek.tahapan || []) {

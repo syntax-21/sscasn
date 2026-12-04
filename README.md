@@ -1,6 +1,6 @@
-# CASNHub · Radar Formasi CASN 2026
+# CASNHub · Radar Formasi CPNS 2026
 
-Website statis ringan (*zero-build*, siap deploy langsung ke **GitHub Pages**) untuk menjelajah, membandingkan, dan menganalisis formasi CASN 2026 lintas instansi — memuat **23.441 formasi / 141.009 kursi** yang bersumber dari mirror API SSCASN serta kurasi manual pengumuman resmi instansi TA 2026.
+Website statis ringan (*zero-build*, siap deploy langsung ke **GitHub Pages**) untuk menjelajah, membandingkan, dan menganalisis formasi **CPNS 2026** lintas instansi — memuat **21.429 formasi / 132.498 kursi** pada **22 instansi CPNS** yang bersumber dari mirror API SSCASN serta kurasi manual pengumuman resmi instansi TA 2026 (jalur non-CPNS seperti PPPK Guru, PPPK Teknis, dan Sekolah Kedinasan disembunyikan di antarmuka).
 
 ## Fitur Utama
 
@@ -8,23 +8,24 @@ Aplikasi terdiri dari 6 rute utama: `#jelajah`, `#instansi`, `#analitik`, `#lini
 
 - **Jelajah Formasi (`#jelajah`)**
   - Pencarian instan (pintasan keyboard `/`) lintas jabatan, instansi, lokasi, dan jurusan.
-  - **Filter lengkap**: Jenis Pengadaan, Kategori Instansi (`Kementerian` / `Lembaga & Badan`) + carousel instansi, Instansi, Jurusan (multi-pilih), 38 Provinsi + Pusat/Nasional (opsi sertakan unit pusat), Kab/Kota, Jenjang Pendidikan, Jenis Formasi, Seleksi/Event, Terbuka Disabilitas, Usia, Gaji Minimum & Maksimum, Hanya yang ada info gaji, Syarat STR, Syarat TOEFL/Bahasa, **Syarat Akreditasi PT (terverifikasi 2026)**, Metode Seleksi, dan Baru di Update Terakhir.
+  - Ringkasan hero menampilkan jumlah formasi aktif, kursi, dan rasio instansi aktif terhadap daftar resmi (`x dari 24 instansi resmi`), disertai strip status **hitung mundur penutupan pendaftaran SSCASN** dan info instansi resmi yang belum merilis formasi di SSCASN.
+  - **Filter lengkap & ringkas**: filter utama (Instansi, Jurusan multi-pilih, 38 Provinsi + Pusat/Nasional, Kab/Kota, Jenjang Pendidikan, Usia, **Metode Seleksi** Full CAT / Non-CAT, dan **Syarat TOEFL**) selalu tampil; **Filter lanjutan** (*collapsible*) berisi Jenis Formasi, Seleksi/Event, Rentang Gaji, Syarat Akreditasi PT (terverifikasi 2026), Syarat STR, Terbuka Disabilitas, Hanya yang ada info gaji, dan Baru di Update Terakhir. Filter Jenis Pengadaan tidak ditampilkan karena seluruh tampilan difokuskan ke CPNS.
   - **3 mode tampilan**: Kartu Ringkas, Tabel Padat, dan **Gabung per Jabatan** (tombol *"Lihat N lokasi"* menyaring jabatan secara exact via parameter `jab`).
   - Active filter chips, paginasi `30` / `60` / `100`, serta 5 mode pengurutan.
   - Panel ringkasan instansi menampilkan statistik pelamar BKN, metode SKB, dan syarat akreditasi.
 - **Syarat Akreditasi PT Terverifikasi 2026**
   - Kategori terverifikasi: **Tidak butuh akreditasi PT (SLTA)**, **Hanya terakreditasi BAN-PT/LAM** (tanpa syarat peringkat minimal), pintasan gabungan keduanya (`bebas_peringkat`), **Wajib min. B/Baik Sekali**, **Wajib A/Unggul (Cum Laude)**, serta **Cek Pengumuman** bagi instansi yang klausul peringkatnya belum terverifikasi langsung.
   - Setiap instansi terverifikasi mencantumkan nomor pengumuman resmi 2026 di `data/metode-seleksi.js` tanpa asumsi atau tebakan.
-- **Profil Pencocokan Saya**: Simpan jurusan, usia, dan target gaji di `localStorage`; dapat diaktifkan atau dinonaktifkan kapan saja sebagai filter otomatis.
+- **Profil Pencocokan Saya**: Simpan jurusan, usia, target gaji, preferensi metode seleksi, dan opsi tanpa TOEFL di `localStorage`; dapat diaktifkan atau dinonaktifkan kapan saja sebagai filter otomatis.
 - **Detail Drawer**: Uraian tugas, daftar jurusan, lokasi penempatan lain, statistik pelamar BKN, syarat akreditasi, metode seleksi & rincian bobot SKB (termasuk tes yang menggugurkan), jadwal terkait, tautan portal & PDF pengumuman resmi, checklist berkas interaktif, serta salin ringkasan, salin tautan, dan cetak.
 - **Dompet Berkas Global**: Checklist berkas umum terpusat yang otomatis tersinkronisasi ke seluruh formasi.
-- **Direktori Instansi (`#instansi`)**: Daftar portal resmi instansi, tautan langsung PDF pengumuman, filter status (`aktif`, `ada PDF`, `akan datang`), serta cetak ringkasan instansi (memprioritaskan jadwal CPNS).
+- **Direktori Instansi (`#instansi`)**: Daftar portal resmi instansi dan tautan langsung PDF pengumuman yang diselaraskan dengan **24 instansi resmi CPNS 2026** (Surat Kepala BKN No. 7758/B-KS.04.01/SD/K/2026: 15 kementerian + 9 lembaga); instansi resmi yang formasinya belum masuk SSCASN diberi label *Menunggu Formasi*, disertai filter status (`Semua`, `Formasi & PDF`, `Menunggu Formasi SSCASN`) serta cetak ringkasan instansi.
 - **Analitik (`#analitik`)**:
   - Grafik distribusi berdasarkan instansi, pengadaan, jenis, metode seleksi, akreditasi PT, provinsi, jenjang, rentang gaji, top jabatan, dan top jurusan (klik bar/item untuk langsung memfilter di Jelajah).
   - Fokus analisis per jurusan, kartu tingkat persaingan pelamar BKN (jumlah pelamar, submit, rasio pelamar/kursi), serta riwayat pembaruan data.
 - **Linimasa (`#linimasa`)**: Pantau tahapan seleksi beserta status dan hitungan mundur hari kalender WIB (`Berakhir hari ini`, `Sisa n hari`, `H-n`), **Panduan Resmi** (passing grade SKD & batas ukuran berkas SSCASN), serta ekspor kalender `.ics` per instansi maupun *"Export Semua Terfilter"* (lengkap dengan pengingat `H-1`).
 - **Bandingkan (`#bandingkan`)**: Bandingkan hingga 4 formasi berdampingan (gaji, kuota kursi, syarat akreditasi, metode seleksi, jadwal terdekat, dan kecocokan profil).
-- **Favorit (`#favorit`)**: Simpan formasi incaran dengan catatan pribadi, status kesiapan berkas, backup/pulihkan data lintas perangkat (`.json`), dan ekspor `.csv` (aman terhadap *formula injection*).
+- **Favorit (`#favorit`)**: Simpan formasi incaran dengan catatan pribadi, status kesiapan berkas, notifikasi + tombol *Bersihkan* untuk favorit non-CPNS/kedaluwarsa yang tersembunyi, backup/pulihkan data lintas perangkat (`.json`), dan ekspor `.csv` (aman terhadap *formula injection*).
 - **Shareable URL Hash**: Seluruh filter tersimpan pada hash URL sehingga mudah dibagikan. Parameter tidak valid atau indeks di luar data otomatis diabaikan.
   | Parameter | Fungsi | Parameter | Fungsi |
   |---|---|---|---|
@@ -70,6 +71,7 @@ Aplikasi terdiri dari 6 rute utama: `#jelajah`, `#instansi`, `#analitik`, `#lini
 | `metode-seleksi.js` | Kurasi manual (aman dari overwrite) | Berisi metode seleksi, rincian SKB, syarat akreditasi PT, dan nomor pengumuman 2026. `sync-data.mjs` hanya menambah stub instansi baru. |
 | `portal-instansi.js` | Kurasi manual (aman dari overwrite) | Portal resmi dan tautan PDF pengumuman. `sync-pdfs.mjs` menjaga PDF kurasi di urutan teratas dan hanya menambah tautan baru hingga batas 5. |
 | `pelamar-bkn.js` | Kurasi manual | Statistik pelamar & submit resmi BKN per instansi CPNS 2026. |
+| `instansi-resmi.js` | Kurasi manual (aman dari overwrite) | Daftar resmi 24 instansi CPNS 2026, kuota resmi BKN, dan tanggal pendaftaran SSCASN; perbarui di sini bila BKN merevisi daftar. |
 
 ## Cara Deploy ke GitHub Pages
 

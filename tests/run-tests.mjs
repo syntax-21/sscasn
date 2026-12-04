@@ -159,6 +159,7 @@ await loadScripts(context, [
   'data/metode-seleksi.js',
   'data/portal-instansi.js',
   'data/pelamar-bkn.js',
+  'data/instansi-resmi.js',
   'js/state.js',
   'js/drawer.js',
   'js/explorer.js',
@@ -186,12 +187,14 @@ async function test(name, fn) {
   }
 }
 
-await test('loadAllData memuat seluruh data & kamus secara dinamis sesuai payload', () => {
+await test('loadAllData memuat seluruh data CPNS & kamus secara dinamis sesuai payload', () => {
   const raw = window.__CASN_FORMASI__;
+  const cpnsIdx = raw.dict.pengadaan.indexOf('CPNS');
+  const cpnsRawRows = raw.rows.filter(r => r.p === cpnsIdx);
   assert.equal(hub.store.loaded, true);
-  assert.equal(hub.store.rows.length, raw.rows.length);
+  assert.equal(hub.store.rows.length, cpnsRawRows.length);
   assert.ok(hub.store.rows.length > 0);
-  const expectedKeb = raw.rows.reduce((acc, r) => acc + (r.n || 0), 0);
+  const expectedKeb = cpnsRawRows.reduce((acc, r) => acc + (r.n || 0), 0);
   assert.equal(hub.store.totalKebutuhan, expectedKeb);
   assert.equal(hub.store.dict.instansi.length, raw.dict.instansi.length);
   assert.ok(hub.store.kabMap.size > 0, 'kabMap harus terderivasi dari lokasiInfo');
@@ -496,7 +499,9 @@ await test('filter TOEFL/Bahasa, filter Update Terakhir, dan Mode Gabung Jabatan
 await test('Dompet Berkas Global menyinkronkan checklist lintas formasi & membersihkan tag HTML persyaratan', () => {
   hub.store.clearGlobalDocs();
   hub.store.checklists = {};
-  const sample = hub.store.rows[0];
+  const sample = hub.store.rows.find(r => Array.isArray(r.req)
+    && r.req.some(([i]) => hub.store.reqCategoryByIdx[i] === 'pasfoto')
+    && r.req.some(([i]) => hub.store.reqCategoryByIdx[i] === 'ijazah')) || hub.store.rows[0];
   const before = hub.store.getRowChecklistProgress(sample);
   assert.equal(before.done, 0);
 
@@ -553,7 +558,7 @@ await test('seluruh modul UI (Explorer, Grouped, Drawer, DocsModal, Analitik, Li
 
   hub.renderCompareDock();
   hub.renderCompareView();
-  assert.ok(document.getElementById('view-bandingkan').innerHTML.includes('Syarat TOEFL / Bahasa'));
+  assert.ok(document.getElementById('view-bandingkan').innerHTML.includes('Syarat TOEFL'));
 
   hub.renderFavoritesView();
   assert.ok(document.getElementById('view-favorit').innerHTML.includes('Dompet Berkas'));
@@ -601,22 +606,37 @@ await test('nested overlay scroll lock & buildICS link normalization & CSS stack
   assert.ok(m1024[0].includes('minmax(0, 1fr)'), 'Grid mobile harus memakai minmax(0, 1fr) agar tabel tidak overflow');
 });
 
-await test('direktori portal instansi memuat 25+ portal resmi & tautan PDF langsung (tanpa Google dork)', () => {
+await test('direktori instansi sesuai 24 instansi resmi CPNS 2026 & tautan PDF langsung (tanpa Google dork)', () => {
   const dir = hub.store.portalDirectory;
-  assert.ok(dir.length >= 25, `Harus memuat minimal 25 instansi, dapat ${dir.length}`);
+  assert.equal(dir.length, 24, `Harus memuat tepat 24 instansi resmi CPNS 2026, dapat ${dir.length}`);
 
   const expectedHosts = [
     'kehutanan.go.id', 'kemdiktisaintek.go.id', 'casn.kemkes.go.id', 'kemendikdasmen.go.id',
     'casn.kemenag.go.id', 'bpkp.go.id', 'bgn.go.id', 'kop.go.id', 'kemenkum.go.id',
     'kemenham.go.id', 'kemenimipas.go.id', 'rekrutmen.mahkamahagung.go.id', 'kejaksaan.go.id',
-    'bps.go.id', 'bappenas.go.id', 'casn.pertanian.go.id', 'kkp.go.id', 'badanpangan.go.id',
-    'rekrutmen.kemenkeu.go.id', 'bpk.go.id', 'kemendukbangga.go.id', 'kemenpppa.go.id',
-    'bssn.go.id', 'kemhan.go.id', 'e-casn.kemlu.go.id', 'kemenpora.go.id'
+    'bps.go.id', 'casn.pertanian.go.id', 'kkp.go.id',
+    'rekrutmen.kemenkeu.go.id', 'bpk.go.id', 'kemendukbangga.go.id',
+    'bssn.go.id', 'e-casn.kemlu.go.id', 'kemenpora.go.id'
   ];
   const hosts = new Set(dir.map(d => d.portalHost));
   for (const h of expectedHosts) {
     assert.ok(hosts.has(h), `Portal resmi ${h} harus terdaftar di portalDirectory`);
   }
+
+  const excludedNames = ['bappenas', 'badan pangan nasional', 'kemenpppa', 'kementerian pertahanan', 'kementerian sosial'];
+  const dirLower = dir.map(d => d.name.toLowerCase());
+  for (const ex of excludedNames) {
+    assert.equal(dirLower.some(n => n.includes(ex)), false, `${ex} tidak boleh tampil di direktori instansi CPNS 2026`);
+  }
+
+  const allResmi = [...hub.INSTANSI_RESMI_CPNS_2026.kementerian, ...hub.INSTANSI_RESMI_CPNS_2026.lembaga];
+  assert.equal(allResmi.length, 24);
+  for (const name of allResmi) {
+    assert.ok(dirLower.includes(name.toLowerCase()), `Instansi resmi "${name}" wajib ada di portalDirectory`);
+  }
+
+  const waitingShorts = dir.filter(d => d.formasiCount === 0).map(d => d.short).sort();
+  assert.equal(JSON.stringify(waitingShorts), JSON.stringify(['Kemendikti Saintek', 'Kemenpora']));
 
   // Pastikan link PDF langsung tersedia & valid (tidak menghapus data saat CI geo-blocked)
   const withPdfs = dir.filter(d => Array.isArray(d.pdfs) && d.pdfs.length > 0);
@@ -626,6 +646,7 @@ await test('direktori portal instansi memuat 25+ portal resmi & tautan PDF langs
       assert.ok(doc.title && doc.title.length >= 3, `Judul PDF ${entry.short} harus valid`);
       assert.ok(/^https?:\/\//.test(doc.url), `URL PDF ${entry.short} harus valid`);
       assert.ok(!doc.url.includes('google.com/search'), `URL PDF ${entry.short} tidak boleh Google dork`);
+      assert.equal(/sekdin|poltekpin|pppk|ptb\.stin/i.test(`${doc.title} ${doc.url}`), false, `PDF ${entry.short} tidak boleh memuat dokumen non-CPNS (${doc.title})`);
     }
   }
 
@@ -643,11 +664,15 @@ await test('direktori portal instansi memuat 25+ portal resmi & tautan PDF langs
   ]);
   assert.equal(mergedWithNew.length, 2, 'PDF baru dan lama harus tergabung tanpa duplikat');
 
-  // Render halaman Instansi & pastikan tidak menggunakan tautan Google dork
+  // Render halaman Instansi & pastikan tidak menggunakan tautan Google dork atau filter has_pdf terpisah
   hub.renderInstansiView();
+  const instViewHtml = document.getElementById('view-instansi').innerHTML;
+  assert.ok(instViewHtml.includes('Formasi &amp; PDF'), 'Filter Formasi & PDF harus digabung jadi satu');
+  assert.equal(instViewHtml.includes('data-inst-flt="has_pdf"'), false, 'Filter has_pdf tidak boleh terpisah lagi');
   const instHtml = document.getElementById('inst-results-region').innerHTML;
   assert.ok(instHtml.includes('↓ PDF'));
   assert.ok(!instHtml.includes('google.com/search'), 'Tombol PDF tidak boleh mengarah ke pencarian Google');
+  assert.ok(!instHtml.includes('/pengumuman/berkas/'), 'URL PDF Kemenkes tidak boleh mengarah ke endpoint JSON /pengumuman/berkas/');
 
   const printHtml = hub.buildInstansiSummaryPrintHtml(kemenkeu);
   assert.ok(printHtml.includes('Kementerian Keuangan') && printHtml.includes('Daftar Jabatan Utama'));
@@ -753,11 +778,11 @@ await test('data pelamar BKN, kurasi SKB PDF 2026, filter baru, UI baru, & jadwa
   const hasAnyBadges = hub.store.rows.some(r => Array.isArray(r._reqBadges) && r._reqBadges.length > 0);
   assert.ok(hasAnyBadges, 'Harus ada formasi dengan lencana syarat penting dari dict.persyaratan');
 
-  // 5. Render UI baru (Carousel, Ringkasan Instansi, Panduan SKD, Analitik Persaingan) & sidebar tanpa #flt-metode
+  // 5. Render UI baru (Carousel, Ringkasan Instansi, Panduan SKD, Analitik Persaingan) & sidebar dengan #flt-metode
   hub.store.filters = { ...hub.defaultFilters(), instansi: String(bpkpIdx) };
   hub.renderExplorer();
   const expHtml = document.getElementById('view-jelajah').innerHTML;
-  assert.ok(!expHtml.includes('id="flt-metode"'), 'Sidebar tidak boleh memunculkan kembali filter #flt-metode');
+  assert.ok(expHtml.includes('id="flt-metode"'), 'Sidebar harus menampilkan filter Metode Seleksi');
   assert.ok(document.getElementById('exp-instansi-bar').innerHTML.includes('inst-carousel-track'));
   const sumHtml = document.getElementById('exp-instansi-summary').innerHTML;
   assert.ok(sumHtml.includes('KP.00.01/PENG-2/SU/02/2026') && sumHtml.includes('Psikotes') && sumHtml.includes('pelamar'));
@@ -808,7 +833,7 @@ await test('filter & verifikasi syarat akreditasi PT (Tanpa Akreditasi PT, Hanya
   assert.equal(terakrRows.some(r => r.i === bgnIdx), false, 'BGN (min. B) tidak boleh masuk filter Hanya Terakreditasi BAN-PT');
   assert.equal(terakrRows.some(r => r.i === kemenagIdx), false, 'Kemenag (belum terverifikasi PDF lengkap) tidak boleh ditebak sebagai Hanya Terakreditasi');
   assert.equal(terakrRows.some(r => r.i === kmdmIdx), false, 'Kemendikdasmen (belum terverifikasi PDF lengkap) tidak boleh ditebak sebagai Hanya Terakreditasi');
-  assert.equal(terakrRows.some(r => r.i === bkkbnIdx), false, 'Kemendukbangga/BKKBN (belum terverifikasi PDF lengkap) tidak boleh ditebak sebagai Hanya Terakreditasi');
+  assert.equal(terakrRows.some(r => r.i === bkkbnIdx), true, 'Kemendukbangga/BKKBN (terverifikasi 7608/KP.02.02/B4/2026) harus masuk Hanya Terakreditasi');
   assert.equal(terakrRows.some(r => /lulusan terbaik/i.test(hub.store.dict.jenis[r.jf] || '')), false, 'Cum Laude (A/Unggul) tidak boleh masuk Hanya Terakreditasi');
 
   // Kejaksaan: Umum & Disabilitas harus min_b, Putra/Putri Papua harus terakreditasi, Cum Laude harus min_a
@@ -944,6 +969,112 @@ await test('perbaikan bug audit: countdown WIB, jadwal print CPNS, filter jabata
   // 9. Format persentase lokal Indonesia
   assert.equal(hub.fmtPct(85.3), '85,3');
 
+  hub.store.resetFilters();
+});
+
+await test('hanya CPNS ditampilkan & UI disederhanakan tanpa filter pengadaan', () => {
+  const raw = window.__CASN_FORMASI__;
+  const cpnsIdx = raw.dict.pengadaan.indexOf('CPNS');
+  const expectedRows = raw.rows.filter(r => r.p === cpnsIdx);
+  const expectedKeb = expectedRows.reduce((acc, r) => acc + (r.n || 0), 0);
+
+  assert.ok(cpnsIdx >= 0);
+  assert.equal(hub.store.rows.length, expectedRows.length);
+  assert.equal(hub.store.totalKebutuhan, expectedKeb);
+  assert.ok(hub.store.rows.every(r => hub.store.dict.pengadaan[r.p] === 'CPNS'), 'Semua baris harus CPNS');
+
+  const kemensosIdx = hub.store.dict.instansi.indexOf('Kementerian Sosial');
+  assert.equal(hub.store.activeInstansiIdx.length, 22);
+  assert.equal(hub.store.activeInstansiIdx.includes(kemensosIdx), false, 'Kementerian Sosial (non-CPNS) tidak boleh ada di activeInstansiIdx');
+  assert.ok(hub.store.tahapan.every(t => t.pengadaan === 'CPNS'), 'Semua jadwal tahapan harus CPNS');
+  assert.equal(hub.store.portalDirectory.some(e => e.name === 'Kementerian Sosial'), false, 'Direktori instansi tidak boleh memuat Kementerian Sosial');
+
+  hub.store.resetFilters();
+  hub.renderExplorer();
+  const expHtml = document.getElementById('view-jelajah').innerHTML;
+  assert.equal(expHtml.includes('id="flt-pengadaan"'), false, 'Filter Jenis Pengadaan tidak boleh muncul');
+  assert.ok(expHtml.includes('id="flt-more"'), 'Filter lanjutan collapsible harus ada');
+  assert.ok(expHtml.includes('id="flt-metode"'), 'Filter Metode Seleksi harus ada di sidebar');
+  assert.ok(expHtml.includes('id="flt-toefl"'), 'Filter Syarat TOEFL harus ada di sidebar');
+  assert.ok(expHtml.indexOf('id="flt-toefl"') < expHtml.indexOf('id="flt-more"'), 'Filter TOEFL harus berada di filter utama (sebelum Filter lanjutan)');
+
+  const totalMetode = Object.values(hub.store.metodeCounts || {}).reduce((a, b) => a + b, 0);
+  assert.equal(totalMetode, hub.store.rows.length, 'Total metodeCounts harus sama dengan jumlah rows');
+
+  hub.store.filters = { ...hub.defaultFilters(), metode: 'full_cat' };
+  const rowsFull = hub.getFilteredRows();
+  assert.equal(rowsFull.length, hub.store.metodeCounts.full_cat);
+  assert.ok(rowsFull.every(r => r._metode === 'full_cat'));
+
+  if (hub.store.metodeCounts.non_cat > 0) {
+    hub.store.filters = { ...hub.defaultFilters(), metode: 'non_cat' };
+    const rowsNonCat = hub.getFilteredRows();
+    assert.equal(rowsNonCat.length, hub.store.metodeCounts.non_cat);
+    assert.ok(rowsNonCat.every(r => r._metode === 'non_cat'));
+  }
+
+  hub.store.filters = { ...hub.defaultFilters(), toeflMode: 'no' };
+  const rowsNoToefl = hub.getFilteredRows();
+  assert.ok(rowsNoToefl.length > 0 && rowsNoToefl.every(r => r._hasToefl === false));
+
+  hub.store.filters = { ...hub.defaultFilters(), toeflMode: 'yes' };
+  const rowsYesToefl = hub.getFilteredRows();
+  assert.ok(rowsYesToefl.length > 0 && rowsYesToefl.every(r => r._hasToefl === true));
+
+  hub.applyHashToState('#jelajah?peng=0');
+  assert.equal(hub.store.filters.pengadaan, '', 'Parameter hash peng=0 harus diabaikan');
+  hub.store.resetFilters();
+});
+
+await test('data instansi resmi, hitung mundur pendaftaran, profil TOEFL/metode, & favorit tersembunyi', () => {
+  assert.equal(hub.store.instansiResmi.kementerian.length, 15);
+  assert.equal(hub.store.instansiResmi.lembaga.length, 9);
+  assert.equal(hub.store.instansiResmi.totalFormasiResmi, 154052);
+  assert.equal(hub.store.instansiResmiStats.total, 24);
+  assert.equal(hub.store.instansiResmiStats.aktif, 22);
+  const menungguSorted = [...hub.store.instansiResmiStats.menunggu].sort();
+  assert.equal(JSON.stringify(menungguSorted), JSON.stringify(['Kemendikti Saintek', 'Kemenpora']));
+
+  const regLive = hub.getPendaftaranStatus(new Date('2026-12-04T12:00:00+07:00'));
+  assert.equal(regLive.code, 'live');
+  assert.equal(regLive.countdown, 'Sisa 17 hari');
+  assert.equal(hub.getPendaftaranStatus(new Date('2026-12-22T08:00:00+07:00')).code, 'done');
+  assert.equal(hub.getPendaftaranStatus(new Date('2026-11-20T08:00:00+07:00')).code, 'upcoming');
+
+  const jelajahEl = document.getElementById('view-jelajah');
+  jelajahEl.innerHTML = '';
+  hub.store.resetFilters();
+  hub.renderExplorer();
+  const expHtml = jelajahEl.innerHTML;
+  assert.ok(expHtml.includes('id="exp-status-strip"'), 'Strip status pendaftaran harus tampil di Jelajah');
+  assert.ok(expHtml.includes('22 dari 24 instansi resmi'), 'Hero harus menampilkan 22 dari 24 instansi resmi');
+  assert.ok(expHtml.includes('Kemendikti Saintek'), 'Catatan instansi yang menunggu formasi harus tampil');
+
+  const prevProfile = { ...hub.store.profile, jurusan: [...(hub.store.profile.jurusan || [])] };
+  try {
+    hub.store.saveProfile({ active: true, noToefl: true, metode: 'full_cat', jurusan: [], usia: '', minGaji: '' });
+    const profRows = hub.getFilteredRows();
+    assert.ok(profRows.length > 0 && profRows.every(r => r._hasToefl === false && r._metode === 'full_cat'));
+  } finally {
+    hub.store.saveProfile(prevProfile);
+  }
+
+  hub.store.favorites.add('id-tidak-ada');
+  hub.renderFavoritesView();
+  const favHtml = document.getElementById('view-favorit').innerHTML;
+  assert.ok(favHtml.includes('id="fav-hidden-notice"'), 'Notifikasi favorit tersembunyi harus muncul');
+  const prunedCount = hub.store.pruneMissingFavorites();
+  assert.ok(prunedCount >= 1);
+  assert.equal(hub.store.favorites.has('id-tidak-ada'), false);
+
+  // Verifikasi hasil perbaikan audit data kurasi
+  const metInst = window.__CASN_METODE__.instansi;
+  assert.equal(metInst['Kementerian Pendidikan Dasar dan Menengah'].nomorPengumuman, '26289/B/MDM.A/KP.01.01/2026');
+  const binPsiko = metInst['Badan Intelijen Negara'].skbItems.find(x => /psikologi/i.test(x.nama));
+  assert.equal(binPsiko?.menggugurkan, true);
+  assert.ok(metInst['Kementerian Luar Negeri'].skbItems.some(x => x.bobot === '40%') && metInst['Kementerian Luar Negeri'].skbItems.some(x => x.bobot === '10%'));
+  assert.ok(hub.SKD_PASSING_GRADE.jalur.some(j => /diaspora/i.test(j.nama)));
+  assert.ok(hub.SKD_PASSING_GRADE.jalur.some(j => /olahragawan/i.test(j.nama)));
   hub.store.resetFilters();
 });
 

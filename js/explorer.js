@@ -8,7 +8,7 @@
     store, PROVINCES, METODE_META, AKREDITASI_META, getRowMetode, getRowAkreditasi, getInstansiBadge, getInstansiStats,
     getInstansiPortal, renderInstansiLogo, escapeHtml, fmtNum, fmtPct,
     fmtSalaryRange, fmtRpShort, fmtDateTimeID, getFilteredRowsWithMeta, getGroupedRows,
-    getEffectiveFilters, syncHashFromState, syncBodyScrollLock, showToast,
+    getEffectiveFilters, getPendaftaranStatus, syncHashFromState, syncBodyScrollLock, showToast,
     captureFocusKey, restoreFocusKey, activateFocusTrap, releaseFocusTrap, bindActivate
   } = window.CASNHub;
   const { openDetailDrawer } = window.CASNHub;
@@ -53,39 +53,41 @@ function renderExplorer() {
   renderExplorerDynamicParts(root, dict, f);
 }
 
+function renderStatusStripHtml() {
+  const st = store.instansiResmiStats || { total: store.activeInstansiIdx.length, aktif: store.activeInstansiIdx.length, menunggu: [] };
+  const reg = getPendaftaranStatus();
+  const pills = [];
+  if (reg.code === 'live') {
+    const cd = reg.countdown || '';
+    const m = cd.match(/(\d+)/);
+    const daysLeft = m ? Number(m[1]) : null;
+    const isUrgent = cd === 'Berakhir hari ini' || (daysLeft != null && daysLeft <= 3);
+    pills.push(`<span class="status-pill ${isUrgent ? 'tone-rose' : 'tone-amber'}">Pendaftaran SSCASN ditutup ${escapeHtml(reg.akhirLabel)}${cd ? ` · ${escapeHtml(cd)}` : ''}</span>`);
+  } else if (reg.code === 'upcoming') {
+    pills.push(`<span class="status-pill tone-blue">Pendaftaran dibuka ${escapeHtml(reg.mulaiLabel)}${reg.countdown ? ` · ${escapeHtml(reg.countdown)}` : ''}</span>`);
+  } else {
+    pills.push(`<span class="status-pill tone-muted">Pendaftaran SSCASN telah ditutup (${escapeHtml(reg.akhirLabel)})</span>`);
+  }
+  if (st.menunggu && st.menunggu.length > 0) {
+    const totalResmi = store.instansiResmi?.totalFormasiResmi;
+    const resmiNote = totalResmi ? ` · total resmi BKN ${fmtNum(totalResmi)} formasi` : '';
+    pills.push(`<span class="status-pill tone-muted">Formasi ${escapeHtml(st.menunggu.join(', '))} belum tersedia di SSCASN${resmiNote} · <a href="#instansi">Lihat instansi →</a></span>`);
+  }
+  return `<div class="status-strip" id="exp-status-strip">${pills.join('')}</div>`;
+}
+
 function mountExplorerShell(root, dict, f) {
+  const st = store.instansiResmiStats || { total: store.activeInstansiIdx.length, aktif: store.activeInstansiIdx.length, menunggu: [] };
   root.innerHTML = `
     <div id="explorer-shell">
       <div class="hero-strip">
         <div>
-          <h1 class="hero-title">Jelajah Formasi CASN 2026</h1>
-          <p class="hero-sub">Cari cepat lintas instansi berdasarkan jurusan, usia, lokasi, dan rentang gaji.</p>
-        </div>
-        <div class="kpi-inline">
-          <div class="kpi-chip">
-            <span class="kpi-chip-val">${fmtNum(store.rows.length)}</span>
-            <span class="kpi-chip-lbl">Total Formasi</span>
-          </div>
-          <div class="kpi-chip">
-            <span class="kpi-chip-val">${fmtNum(store.totalKebutuhan)}</span>
-            <span class="kpi-chip-lbl">Kebutuhan Kursi</span>
-          </div>
-          <div class="kpi-chip">
-            <span class="kpi-chip-val">${dict.instansi.length}</span>
-            <span class="kpi-chip-lbl">Instansi</span>
-          </div>
-          ${store.disabilitasStats?.formasi > 0 ? `
-            <button type="button" class="kpi-chip kpi-chip-btn ${f.onlyDisabilitas ? 'active' : ''}" id="kpi-disabilitas-btn" title="Klik untuk filter khusus formasi Penyandang Disabilitas (${fmtNum(store.disabilitasStats.kebutuhan)} kursi)">
-              <span class="kpi-chip-val">${fmtNum(store.disabilitasStats.formasi)}</span>
-              <span class="kpi-chip-lbl">Terbuka Disabilitas</span>
-            </button>
-          ` : ''}
-          <div class="kpi-chip">
-            <span class="kpi-chip-val" style="font-size:13px;padding-top:2px;">${fmtDateTimeID(store.fetchedAt).split(',')[0]}</span>
-            <span class="kpi-chip-lbl">Sinkronisasi Data</span>
-          </div>
+          <h1 class="hero-title">Jelajah Formasi CPNS 2026</h1>
+          <p class="hero-meta">${fmtNum(store.totalKebutuhan)} kursi · ${fmtNum(store.rows.length)} lowongan penempatan · ${st.aktif} dari ${st.total} instansi resmi · diperbarui ${escapeHtml(fmtDateTimeID(store.fetchedAt).split(',')[0])}</p>
         </div>
       </div>
+
+      ${renderStatusStripHtml()}
 
       <div id="exp-profile-banner"></div>
       <div id="exp-instansi-bar"></div>
@@ -129,16 +131,37 @@ function buildKabOptionsHtml(provVal, selectedKab) {
     ? store.kabList.filter(k => k.prov === Number(provVal))
     : store.kabList;
   return [
-    `<option value="">Semua kab/kota (${kabs.length})</option>`,
+    `<option value="">Semua kab/kota</option>`,
     ...kabs.map(k => `<option value="${k.id}" ${selectedKab === String(k.id) ? 'selected' : ''}>${escapeHtml(k.name)}</option>`)
   ].join('');
 }
 
+function countAdvancedFilters(f) {
+  let n = 0;
+  if (f.jenis !== '') n++;
+  if (f.event !== '') n++;
+  if (f.minGaji !== '') n++;
+  if (f.maxGaji !== '') n++;
+  if (f.akreditasi && f.akreditasi !== 'all') n++;
+  if (f.strMode !== 'all') n++;
+  if (f.onlyDisabilitas) n++;
+  if (f.onlyWithSalary) n++;
+  if (f.onlyLatestUpdate) n++;
+  return n;
+}
+
 function renderSidebarMarkup(dict, f) {
-  const instOpts = dict.instansi.map((n, i) => `<option value="${i}" ${f.instansi === String(i) ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('');
+  const instIds = Array.isArray(store.activeInstansiIdx) && store.activeInstansiIdx.length
+    ? store.activeInstansiIdx
+    : dict.instansi.map((_, i) => i);
+  const evIds = Array.isArray(store.activeEventIdx) && store.activeEventIdx.length
+    ? store.activeEventIdx
+    : dict.events.map((_, i) => i);
+  const instOpts = instIds.map(i => `<option value="${i}" ${f.instansi === String(i) ? 'selected' : ''}>${escapeHtml(dict.instansi[i])}</option>`).join('');
   const provOpts = PROVINCES.map((n, i) => `<option value="${i}" ${f.prov === String(i) ? 'selected' : ''}>${escapeHtml(n)}</option>`).join('');
   const gpOpts = store.jenjangList.map(g => `<option value="${escapeHtml(g)}" ${f.gp === g ? 'selected' : ''}>${escapeHtml(g)}</option>`).join('');
-  const evOpts = dict.events.map((e, i) => `<option value="${i}" ${f.event === String(i) ? 'selected' : ''}>${escapeHtml(e.nama)}</option>`).join('');
+  const evOpts = evIds.map(i => `<option value="${i}" ${f.event === String(i) ? 'selected' : ''}>${escapeHtml(dict.events[i]?.nama || '')}</option>`).join('');
+  const advCount = countAdvancedFilters(f);
 
   return `
     <div class="filter-head">
@@ -153,19 +176,9 @@ function renderSidebarMarkup(dict, f) {
     </div>
 
     <div class="filter-group">
-      <span class="filter-label" id="lbl-pengadaan">Jenis Pengadaan</span>
-      <div class="pill-toggle-group" id="flt-pengadaan" role="group" aria-labelledby="lbl-pengadaan">
-        <button type="button" class="pill-opt ${f.pengadaan === '' ? 'active' : ''}" data-p="">Semua</button>
-        ${dict.pengadaan.map((p, i) => `
-          <button type="button" class="pill-opt ${f.pengadaan === String(i) ? 'active' : ''}" data-p="${i}">${escapeHtml(p)}</button>
-        `).join('')}
-      </div>
-    </div>
-
-    <div class="filter-group">
       <label class="filter-label" for="flt-instansi">Instansi</label>
       <select id="flt-instansi" class="select-control">
-        <option value="">Semua instansi (${dict.instansi.length})</option>
+        <option value="">Semua instansi</option>
         ${instOpts}
       </select>
     </div>
@@ -175,7 +188,7 @@ function renderSidebarMarkup(dict, f) {
       <input type="text" id="flt-jur-search" class="input-control" value="${escapeHtml(jurFilterQuery)}" placeholder="Ketik min. 2 huruf (cth: Informatika)">
       <div id="flt-jur-selected"></div>
       <div id="flt-jur-results"></div>
-      <label class="check-row" style="margin-top:6px;" title="Tampilkan juga formasi seperti PPPK Guru Sekolah Rakyat yang belum mencantumkan daftar jurusan spesifik">
+      <label class="check-row" style="margin-top:6px;" title="Tampilkan juga formasi yang belum mencantumkan daftar jurusan spesifik">
         <input type="checkbox" id="flt-include-nojur" ${f.includeNoJur ? 'checked' : ''}>
         <span>Sertakan formasi tanpa rincian jurusan</span>
       </label>
@@ -184,7 +197,7 @@ function renderSidebarMarkup(dict, f) {
     <div class="filter-group">
       <label class="filter-label" for="flt-prov">Provinsi / Wilayah</label>
       <select id="flt-prov" class="select-control">
-        <option value="">Semua wilayah (38 prov + pusat)</option>
+        <option value="">Semua wilayah</option>
         <option value="-1" ${f.prov === '-1' ? 'selected' : ''}>Pusat / Nasional / Lainnya</option>
         ${provOpts}
       </select>
@@ -210,90 +223,103 @@ function renderSidebarMarkup(dict, f) {
     </div>
 
     <div class="filter-group">
-      <label class="filter-label" for="flt-jenis">Jenis Formasi</label>
-      <select id="flt-jenis" class="select-control">
-        <option value="">Semua jenis</option>
-        ${dict.jenis.map((j, i) => {
-          const cnt = store.jenisCounts?.[i];
-          const lbl = typeof cnt === 'number' ? `${j} (${fmtNum(cnt)})` : j;
-          return `<option value="${i}" ${f.jenis === String(i) ? 'selected' : ''}>${escapeHtml(lbl)}</option>`;
-        }).join('')}
-      </select>
-    </div>
-
-    <div class="filter-group">
-      <label class="filter-label" for="flt-event">Seleksi / Event</label>
-      <select id="flt-event" class="select-control">
-        <option value="">Semua seleksi (${dict.events.length})</option>
-        ${evOpts}
-      </select>
-    </div>
-
-    <div class="filter-group">
       <label class="filter-label" for="flt-usia">Usia Pelamar (tahun)</label>
       <input type="number" id="flt-usia" class="input-control mono" min="17" max="60" placeholder="cth: 25" value="${escapeHtml(f.usia)}">
     </div>
 
     <div class="filter-group">
-      <div class="input-pair">
-        <div>
-          <label class="filter-label" for="flt-gaji">Min. Gaji (jt)</label>
-          <input type="number" id="flt-gaji" class="input-control mono" min="0" step="0.5" placeholder="cth: 5" value="${f.minGaji ? (Number(f.minGaji) / 1_000_000) : ''}">
-        </div>
-        <div>
-          <label class="filter-label" for="flt-max-gaji">Max. Gaji (jt)</label>
-          <input type="number" id="flt-max-gaji" class="input-control mono" min="0" step="0.5" placeholder="cth: 12" value="${f.maxGaji ? (Number(f.maxGaji) / 1_000_000) : ''}">
-        </div>
-      </div>
-    </div>
-
-    <div class="filter-group">
-      <label class="filter-label" for="flt-akreditasi">Syarat Akreditasi PT <span style="font-weight:500;color:var(--ink-3);">(Valid 2026)</span></label>
-      <select id="flt-akreditasi" class="select-control">
-        <option value="all" ${f.akreditasi === 'all' ? 'selected' : ''}>Semua syarat akreditasi</option>
-        <option value="tanpa_akreditasi" ${f.akreditasi === 'tanpa_akreditasi' ? 'selected' : ''}>Tidak butuh akreditasi PT / SLTA (${fmtNum(store.akreditasiCounts?.tanpa_akreditasi || 0)})</option>
-        <option value="terakreditasi" ${f.akreditasi === 'terakreditasi' ? 'selected' : ''}>Hanya terakreditasi BAN-PT/LAM (${fmtNum(store.akreditasiCounts?.terakreditasi || 0)})</option>
-        <option value="bebas_peringkat" ${f.akreditasi === 'bebas_peringkat' ? 'selected' : ''}>Tanpa akreditasi PT + Terakreditasi BAN-PT (${fmtNum(store.akreditasiCounts?.bebas_peringkat || 0)})</option>
-        <option value="min_b" ${f.akreditasi === 'min_b' ? 'selected' : ''}>Wajib Min. B / Baik Sekali (${fmtNum(store.akreditasiCounts?.min_b || 0)})</option>
-        <option value="min_a" ${f.akreditasi === 'min_a' ? 'selected' : ''}>Wajib A / Unggul — Cum Laude (${fmtNum(store.akreditasiCounts?.min_a || 0)})</option>
-        <option value="unknown" ${f.akreditasi === 'unknown' ? 'selected' : ''}>Cek pengumuman resmi (${fmtNum(store.akreditasiCounts?.unknown || 0)})</option>
+      <label class="filter-label" for="flt-metode">Metode Seleksi</label>
+      <select id="flt-metode" class="select-control">
+        <option value="all" ${f.metode === 'all' ? 'selected' : ''}>Semua metode</option>
+        ${['full_cat', 'non_cat', 'mixed', 'unknown']
+          .filter(m => (store.metodeCounts?.[m] || 0) > 0 || f.metode === m)
+          .map(m => `<option value="${m}" ${f.metode === m ? 'selected' : ''}>${escapeHtml(METODE_META[m]?.label || m)}</option>`)
+          .join('')}
       </select>
     </div>
 
     <div class="filter-group">
-      <label class="filter-label">Syarat STR</label>
-      <div class="pill-toggle-group" id="flt-str">
-        <button type="button" class="pill-opt ${f.strMode === 'all' ? 'active' : ''}" data-str="all">Semua</button>
-        <button type="button" class="pill-opt ${f.strMode === 'no' ? 'active' : ''}" data-str="no">Tanpa STR</button>
-        <button type="button" class="pill-opt ${f.strMode === 'yes' ? 'active' : ''}" data-str="yes">Wajib STR</button>
-      </div>
-    </div>
-
-    <div class="filter-group">
-      <label class="filter-label">Syarat TOEFL / Bahasa</label>
+      <label class="filter-label" title="Berdasarkan persyaratan unggah SSCASN (mencakup TOEFL, IELTS, TOEIC, atau bahasa asing lain). Beberapa instansi seperti MA RI hanya mencantumkan syarat TOEFL di PDF pengumuman — tetap cek PDF instansi.">Syarat TOEFL</label>
       <div class="pill-toggle-group" id="flt-toefl">
         <button type="button" class="pill-opt ${f.toeflMode === 'all' ? 'active' : ''}" data-toefl="all">Semua</button>
         <button type="button" class="pill-opt ${f.toeflMode === 'no' ? 'active' : ''}" data-toefl="no">Tanpa TOEFL</button>
-        <button type="button" class="pill-opt ${f.toeflMode === 'yes' ? 'active' : ''}" data-toefl="yes">Wajib Bahasa</button>
+        <button type="button" class="pill-opt ${f.toeflMode === 'yes' ? 'active' : ''}" data-toefl="yes">Wajib TOEFL</button>
       </div>
+      <div style="font-size:11px;color:var(--ink-3);margin-top:5px;line-height:1.35;">Berdasarkan data unggah SSCASN — tetap cek PDF instansi (mis. MA RI).</div>
     </div>
 
-    <div class="filter-group" style="margin-bottom:0;">
-      <label class="check-row" title="Tampilkan khusus formasi jalur Penyandang Disabilitas (${fmtNum(store.disabilitasStats?.kebutuhan || 0)} kursi)">
-        <input type="checkbox" id="flt-only-dis" ${f.onlyDisabilitas ? 'checked' : ''}>
-        <span>Terbuka untuk disabilitas (${fmtNum(store.disabilitasStats?.formasi || 0)})</span>
-      </label>
-      <label class="check-row">
-        <input type="checkbox" id="flt-only-sal" ${f.onlyWithSalary ? 'checked' : ''}>
-        <span>Hanya tampilkan yang ada info gaji</span>
-      </label>
-      ${store.latestUpdatedInstansi.size > 0 ? `
-        <label class="check-row" title="${escapeHtml((store.latestUpdateMeta ? fmtDateTimeID(store.latestUpdateMeta.at) + ': ' + store.latestUpdateMeta.instansiNames.join(', ') : 'Instansi baru di update terakhir'))}">
-          <input type="checkbox" id="flt-latest-upd" ${f.onlyLatestUpdate ? 'checked' : ''}>
-          <span>Baru di update terakhir (${store.latestUpdatedInstansi.size} instansi)</span>
-        </label>
-      ` : ''}
-    </div>
+    <details class="filter-more" id="flt-more" ${advCount > 0 ? 'open' : ''}>
+      <summary>Filter lanjutan <span id="flt-more-count">${advCount > 0 ? `(${advCount} aktif)` : ''}</span></summary>
+      <div class="filter-more-body">
+        <div class="filter-group">
+          <label class="filter-label" for="flt-jenis">Jenis Formasi</label>
+          <select id="flt-jenis" class="select-control">
+            <option value="">Semua jenis</option>
+            ${dict.jenis.map((j, i) => `<option value="${i}" ${f.jenis === String(i) ? 'selected' : ''}>${escapeHtml(j)}</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label class="filter-label" for="flt-event">Seleksi / Event</label>
+          <select id="flt-event" class="select-control">
+            <option value="">Semua seleksi</option>
+            ${evOpts}
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <div class="input-pair">
+            <div>
+              <label class="filter-label" for="flt-gaji">Min. Gaji (jt)</label>
+              <input type="number" id="flt-gaji" class="input-control mono" min="0" step="0.5" placeholder="cth: 5" value="${f.minGaji ? (Number(f.minGaji) / 1_000_000) : ''}">
+            </div>
+            <div>
+              <label class="filter-label" for="flt-max-gaji">Max. Gaji (jt)</label>
+              <input type="number" id="flt-max-gaji" class="input-control mono" min="0" step="0.5" placeholder="cth: 12" value="${f.maxGaji ? (Number(f.maxGaji) / 1_000_000) : ''}">
+            </div>
+          </div>
+        </div>
+
+        <div class="filter-group">
+          <label class="filter-label" for="flt-akreditasi">Syarat Akreditasi PT <span style="font-weight:500;color:var(--ink-3);">(Valid 2026)</span></label>
+          <select id="flt-akreditasi" class="select-control">
+            <option value="all" ${f.akreditasi === 'all' ? 'selected' : ''}>Semua syarat akreditasi</option>
+            <option value="tanpa_akreditasi" ${f.akreditasi === 'tanpa_akreditasi' ? 'selected' : ''}>Tidak butuh akreditasi PT / SLTA</option>
+            <option value="terakreditasi" ${f.akreditasi === 'terakreditasi' ? 'selected' : ''}>Hanya terakreditasi BAN-PT/LAM</option>
+            <option value="bebas_peringkat" ${f.akreditasi === 'bebas_peringkat' ? 'selected' : ''}>Tanpa akreditasi PT + Terakreditasi BAN-PT</option>
+            <option value="min_b" ${f.akreditasi === 'min_b' ? 'selected' : ''}>Wajib Min. B / Baik Sekali</option>
+            <option value="min_a" ${f.akreditasi === 'min_a' ? 'selected' : ''}>Wajib A / Unggul — Cum Laude</option>
+            <option value="unknown" ${f.akreditasi === 'unknown' ? 'selected' : ''}>Cek pengumuman resmi</option>
+          </select>
+        </div>
+
+        <div class="filter-group">
+          <label class="filter-label">Syarat STR</label>
+          <div class="pill-toggle-group" id="flt-str">
+            <button type="button" class="pill-opt ${f.strMode === 'all' ? 'active' : ''}" data-str="all">Semua</button>
+            <button type="button" class="pill-opt ${f.strMode === 'no' ? 'active' : ''}" data-str="no">Tanpa STR</button>
+            <button type="button" class="pill-opt ${f.strMode === 'yes' ? 'active' : ''}" data-str="yes">Wajib STR</button>
+          </div>
+        </div>
+
+        <div class="filter-group" style="margin-bottom:0;">
+          <label class="check-row" title="Tampilkan khusus formasi jalur Penyandang Disabilitas (${fmtNum(store.disabilitasStats?.kebutuhan || 0)} kursi)">
+            <input type="checkbox" id="flt-only-dis" ${f.onlyDisabilitas ? 'checked' : ''}>
+            <span>Terbuka untuk disabilitas</span>
+          </label>
+          <label class="check-row">
+            <input type="checkbox" id="flt-only-sal" ${f.onlyWithSalary ? 'checked' : ''}>
+            <span>Hanya tampilkan yang ada info gaji</span>
+          </label>
+          ${store.latestUpdatedInstansi.size > 0 ? `
+            <label class="check-row" title="${escapeHtml((store.latestUpdateMeta ? fmtDateTimeID(store.latestUpdateMeta.at) + ': ' + store.latestUpdateMeta.instansiNames.join(', ') : 'Instansi baru di update terakhir'))}">
+              <input type="checkbox" id="flt-latest-upd" ${f.onlyLatestUpdate ? 'checked' : ''}>
+              <span>Baru di update terakhir</span>
+            </label>
+          ` : ''}
+        </div>
+      </div>
+    </details>
   `;
 }
 
@@ -305,9 +331,11 @@ function syncShellControls(root, dict, f) {
   const clearBtn = root.querySelector('#exp-search-clear');
   if (clearBtn) clearBtn.hidden = !f.q;
 
-  root.querySelectorAll('#flt-pengadaan button').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.p === f.pengadaan);
-  });
+  const advCountEl = root.querySelector('#flt-more-count');
+  if (advCountEl) {
+    const advCount = countAdvancedFilters(f);
+    advCountEl.textContent = advCount > 0 ? `(${advCount} aktif)` : '';
+  }
 
   const setVal = (sel, val) => {
     const el = root.querySelector(sel);
@@ -335,6 +363,7 @@ function syncShellControls(root, dict, f) {
   setVal('#flt-gp', f.gp);
   setVal('#flt-jenis', f.jenis);
   setVal('#flt-event', f.event);
+  setVal('#flt-metode', f.metode || 'all');
   setVal('#flt-akreditasi', f.akreditasi || 'all');
 
   const usiaEl = root.querySelector('#flt-usia');
@@ -365,8 +394,6 @@ function syncShellControls(root, dict, f) {
 
   const onlyDis = root.querySelector('#flt-only-dis');
   if (onlyDis) onlyDis.checked = Boolean(f.onlyDisabilitas);
-  const kpiDisBtn = root.querySelector('#kpi-disabilitas-btn');
-  if (kpiDisBtn) kpiDisBtn.classList.toggle('active', Boolean(f.onlyDisabilitas));
   const onlySal = root.querySelector('#flt-only-sal');
   if (onlySal) onlySal.checked = Boolean(f.onlyWithSalary);
   const latestUpd = root.querySelector('#flt-latest-upd');
@@ -449,7 +476,6 @@ function renderSidebarJurusanRegion(root, dict, f) {
 
 function countActiveSidebarFilters(f) {
   let n = 0;
-  if (f.pengadaan !== '') n++;
   if (f.instCat && f.instCat !== 'all') n++;
   if (f.instansi !== '') n++;
   if (f.jab !== '') n++;
@@ -484,8 +510,6 @@ function renderInstansiCarouselBar(root, dict, f) {
     return;
   }
 
-  const kemCount = allStats.filter(s => s.category === 'kementerian').length;
-  const lemCount = allStats.filter(s => s.category === 'lembaga').length;
   const visible = f.instCat === 'kementerian'
     ? allStats.filter(s => s.category === 'kementerian')
     : (f.instCat === 'lembaga' ? allStats.filter(s => s.category === 'lembaga') : allStats);
@@ -494,9 +518,9 @@ function renderInstansiCarouselBar(root, dict, f) {
     <section class="inst-carousel-card" aria-label="Pilih cepat instansi">
       <div class="inst-carousel-head">
         <div class="inst-cat-tabs" role="tablist" aria-label="Kategori instansi">
-          <button type="button" class="inst-cat-tab ${f.instCat === 'all' ? 'active' : ''}" data-inst-cat="all" role="tab" aria-selected="${f.instCat === 'all'}">Semua (${allStats.length})</button>
-          <button type="button" class="inst-cat-tab ${f.instCat === 'kementerian' ? 'active' : ''}" data-inst-cat="kementerian" role="tab" aria-selected="${f.instCat === 'kementerian'}">Kementerian (${kemCount})</button>
-          <button type="button" class="inst-cat-tab ${f.instCat === 'lembaga' ? 'active' : ''}" data-inst-cat="lembaga" role="tab" aria-selected="${f.instCat === 'lembaga'}">Lembaga &amp; Badan (${lemCount})</button>
+          <button type="button" class="inst-cat-tab ${f.instCat === 'all' ? 'active' : ''}" data-inst-cat="all" role="tab" aria-selected="${f.instCat === 'all'}">Semua</button>
+          <button type="button" class="inst-cat-tab ${f.instCat === 'kementerian' ? 'active' : ''}" data-inst-cat="kementerian" role="tab" aria-selected="${f.instCat === 'kementerian'}">Kementerian</button>
+          <button type="button" class="inst-cat-tab ${f.instCat === 'lembaga' ? 'active' : ''}" data-inst-cat="lembaga" role="tab" aria-selected="${f.instCat === 'lembaga'}">Lembaga &amp; Badan</button>
         </div>
         <div class="inst-carousel-nav">
           ${f.instansi !== '' ? `<button type="button" class="btn-ghost" id="btn-clear-inst-carousel" style="font-size:12px;color:var(--accent-text);">Semua Instansi</button>` : ''}
@@ -627,7 +651,6 @@ function renderInstansiSummaryPanel(root, f) {
           <div style="min-width:0;">
             <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin-bottom:4px;">
               <span class="tag tag-blue">${st.category === 'kementerian' ? 'Kementerian' : 'Lembaga & Badan'}</span>
-              ${st.pengadaanList.map(p => `<span class="tag ${p === 'CPNS' ? 'tag-blue' : 'tag-violet'}">${escapeHtml(p)}</span>`).join('')}
               <span class="tag ${met.tagClass}">${escapeHtml(met.label)}</span>
               ${akr ? `<span class="tag ${akr.tagClass}" title="${escapeHtml(akr.catatan)}">${escapeHtml(akr.shortLabel)}</span>` : ''}
               ${met.nomorPengumuman ? `<span class="tag mono" title="Nomor Pengumuman Resmi 2026">No. ${escapeHtml(met.nomorPengumuman)}</span>` : ''}
@@ -683,7 +706,7 @@ function renderInstansiSummaryPanel(root, f) {
         </div>
       ` : `
         <div class="inst-pelamar-strip is-muted">
-          <span>Statistik pelamar CPNS 2026 BKN tidak mencakup jalur PPPK/non-CPNS pada instansi ini.</span>
+          <span>Statistik pelamar CPNS 2026 BKN belum tersedia untuk instansi ini.</span>
         </div>
       `}
 
@@ -829,7 +852,7 @@ function renderExplorerDynamicParts(root, dict, f) {
 
       ${effJur.size > 0 && hiddenNoJurCount > 0 ? `
         <div class="info-notice">
-          <span><strong>${fmtNum(hiddenNoJurCount)}</strong> formasi (mis. PPPK Guru Sekolah Rakyat) belum merinci daftar jurusan sehingga disembunyikan oleh filter jurusan.</span>
+          <span><strong>${fmtNum(hiddenNoJurCount)}</strong> formasi belum merinci daftar jurusan sehingga disembunyikan oleh filter jurusan.</span>
           <button type="button" class="btn-outline" style="height:28px;font-size:12px;" id="btn-show-nojur">Tampilkan juga</button>
         </div>
       ` : ''}
@@ -860,12 +883,12 @@ function applyFilterChange(root) {
 }
 
 function renderProfileBanner(p, dict) {
-  const hasAny = (p.jurusan && p.jurusan.length > 0) || p.usia || p.minGaji;
+  const hasAny = (p.jurusan && p.jurusan.length > 0) || p.usia || p.minGaji || p.noToefl || (p.metode && p.metode !== 'all');
   if (!hasAny) {
     return `
       <div class="profile-banner" style="background:var(--accent-soft);border-color:var(--accent-border);color:var(--accent-text);">
         <div>
-          <strong>Pencocokan Otomatis:</strong> Atur jurusan, usia, dan target gaji sekali saja — sistem langsung menyaring formasi yang kamu memenuhi syarat.
+          <strong>Pencocokan Otomatis:</strong> Atur jurusan, usia, target gaji, TOEFL, &amp; metode sekali saja — sistem langsung menyaring formasi yang kamu memenuhi syarat.
         </div>
         <button type="button" class="btn-primary-sm" id="banner-set-profile">Atur Profil Saya</button>
       </div>
@@ -878,6 +901,8 @@ function renderProfileBanner(p, dict) {
   }
   if (p.usia) parts.push(`Usia: <strong>${escapeHtml(p.usia)} th</strong>`);
   if (p.minGaji) parts.push(`Min. Gaji: <strong>${fmtRpShort(p.minGaji)}</strong>`);
+  if (p.noToefl) parts.push(`<strong>Tanpa TOEFL</strong>`);
+  if (p.metode && p.metode !== 'all') parts.push(`Metode: <strong>${escapeHtml(METODE_META[p.metode]?.label || p.metode)}</strong>`);
 
   return `
     <div class="profile-banner" style="${p.active ? '' : 'background:var(--surface);border-color:var(--border-strong);color:var(--ink-2);'}">
@@ -896,7 +921,6 @@ function renderProfileBanner(p, dict) {
 
 function renderActiveChips(f, dict) {
   const chips = [];
-  if (f.pengadaan !== '') chips.push({ key: 'pengadaan', label: dict.pengadaan[Number(f.pengadaan)] });
   if (f.instCat && f.instCat !== 'all') {
     chips.push({ key: 'instCat', label: f.instCat === 'kementerian' ? 'Kategori: Kementerian' : 'Kategori: Lembaga & Badan' });
   }
@@ -922,8 +946,8 @@ function renderActiveChips(f, dict) {
   if (f.maxGaji !== '') chips.push({ key: 'maxGaji', label: `Gaji ≤ ${fmtRpShort(f.maxGaji)}` });
   if (f.strMode === 'no') chips.push({ key: 'strMode', label: 'Tanpa STR' });
   if (f.strMode === 'yes') chips.push({ key: 'strMode', label: 'Wajib STR' });
-  if (f.toeflMode === 'no') chips.push({ key: 'toeflMode', label: 'Tanpa TOEFL/Bahasa' });
-  if (f.toeflMode === 'yes') chips.push({ key: 'toeflMode', label: 'Wajib Bahasa' });
+  if (f.toeflMode === 'no') chips.push({ key: 'toeflMode', label: 'Tanpa TOEFL' });
+  if (f.toeflMode === 'yes') chips.push({ key: 'toeflMode', label: 'Wajib TOEFL' });
   if (f.akreditasi && f.akreditasi !== 'all') {
     const akrLbl = f.akreditasi === 'bebas_peringkat'
       ? 'Tanpa Akreditasi PT + Terakreditasi BAN-PT'
@@ -959,7 +983,6 @@ function renderCards(items, dict) {
         const inst = dict.instansi[r.i] || '—';
         const jab = dict.jabatan[r.j] || '—';
         const loc = dict.lokasi[r.l] || '—';
-        const peng = dict.pengadaan[r.p] || '';
         const jen = dict.jenis[r.jf] || '';
         const sal = fmtSalaryRange(r.g);
         const isFav = store.favorites.has(r.id);
@@ -990,7 +1013,6 @@ function renderCards(items, dict) {
             </div>
 
             <div class="tag-row">
-              <span class="tag ${peng === 'CPNS' ? 'tag-blue' : 'tag-violet'}">${escapeHtml(peng)}</span>
               ${(() => {
                 const met = getRowMetode(r);
                 const akr = getRowAkreditasi(r);
@@ -1031,7 +1053,7 @@ function renderTable(items, dict) {
           <tr>
             <th>Jabatan &amp; Instansi</th>
             <th>Lokasi</th>
-            <th>Pengadaan / Jenjang</th>
+            <th>Jenjang &amp; Seleksi</th>
             <th>Usia</th>
             <th>Gaji</th>
             <th>Kursi</th>
@@ -1043,7 +1065,6 @@ function renderTable(items, dict) {
             const inst = dict.instansi[r.i] || '—';
             const jab = dict.jabatan[r.j] || '—';
             const loc = dict.lokasi[r.l] || '—';
-            const peng = dict.pengadaan[r.p] || '';
             const jen = dict.jenis[r.jf] || '';
             const sal = fmtSalaryRange(r.g);
             const isFav = store.favorites.has(r.id);
@@ -1062,7 +1083,6 @@ function renderTable(items, dict) {
                 <td style="max-width:240px;font-size:12.5px;color:var(--ink-2);">${escapeHtml(loc)}</td>
                 <td>
                   <div style="display:flex;flex-wrap:wrap;gap:4px;">
-                    <span class="tag ${peng === 'CPNS' ? 'tag-blue' : 'tag-violet'}">${escapeHtml(peng)}</span>
                     ${(() => {
                       const met = getRowMetode(r);
                       const akr = getRowAkreditasi(r);
@@ -1070,7 +1090,7 @@ function renderTable(items, dict) {
                     })()}
                     ${jen && jen !== 'Umum' ? `<span class="tag tag-amber">${escapeHtml(jen)}</span>` : ''}
                     ${r.str ? `<span class="tag tag-rose">STR</span>` : ''}
-                    ${r._hasToefl ? `<span class="tag tag-amber">Bahasa</span>` : ''}
+                    ${r._hasToefl ? `<span class="tag tag-amber">TOEFL</span>` : ''}
                   </div>
                   <div style="font-size:11.5px;color:var(--ink-3);margin-top:3px;">${escapeHtml(r.gp || '—')}</div>
                 </td>
@@ -1098,7 +1118,6 @@ function renderGroupedCards(groups, dict) {
       ${groups.map(grp => {
         const inst = dict.instansi[grp.i] || '—';
         const jab = dict.jabatan[grp.j] || '—';
-        const pengList = [...grp.pengSet].map(p => dict.pengadaan[p]).filter(Boolean);
         const sal = fmtSalaryRange(grp.gMin || grp.gMax ? [grp.gMin, grp.gMax] : null);
         const provCount = grp.provSet.size;
         const firstLoc = dict.lokasi[grp.sampleRow.l] || '—';
@@ -1121,10 +1140,9 @@ function renderGroupedCards(groups, dict) {
             </div>
 
             <div class="tag-row">
-              ${pengList.map(p => `<span class="tag ${p === 'CPNS' ? 'tag-blue' : 'tag-violet'}">${escapeHtml(p)}</span>`).join('')}
               ${grp.uMax ? `<span class="tag mono">${grp.uMin}–${grp.uMax} th</span>` : ''}
               ${grp.hasStr ? `<span class="tag tag-rose">Ada syarat STR</span>` : ''}
-              ${grp.hasToefl ? `<span class="tag tag-amber">Ada syarat Bahasa</span>` : ''}
+              ${grp.hasToefl ? `<span class="tag tag-amber">Ada syarat TOEFL</span>` : ''}
               ${store.latestUpdatedInstansi.has(grp.i) ? `<span class="tag tag-emerald">Update Baru</span>` : ''}
             </div>
 
@@ -1200,27 +1218,12 @@ function bindShellStaticEvents(root) {
     renderExplorerDynamicParts(root, store.dict, f());
   });
 
-  // Hero Disabilitas KPI quick toggle
-  root.querySelector('#kpi-disabilitas-btn')?.addEventListener('click', () => {
-    f().onlyDisabilitas = !f().onlyDisabilitas;
-    f().page = 1;
-    applyFilterChange(root);
-  });
-
   // Mobile filter drawer + backdrop
   root.querySelector('#btn-mobile-filter')?.addEventListener('click', () => setMobileFilterOpen(true));
   root.querySelector('#btn-close-mob-filter')?.addEventListener('click', () => setMobileFilterOpen(false));
   root.querySelector('#filter-backdrop')?.addEventListener('click', () => setMobileFilterOpen(false));
 
   // Sidebar controls
-  root.querySelectorAll('#flt-pengadaan button').forEach(btn => {
-    btn.addEventListener('click', () => {
-      f().pengadaan = btn.dataset.p;
-      f().page = 1;
-      applyFilterChange(root);
-    });
-  });
-
   root.querySelector('#flt-instansi')?.addEventListener('change', (e) => {
     const val = e.target.value;
     f().instansi = val;
@@ -1261,6 +1264,9 @@ function bindShellStaticEvents(root) {
   });
   root.querySelector('#flt-event')?.addEventListener('change', (e) => {
     f().event = e.target.value; f().page = 1; applyFilterChange(root);
+  });
+  root.querySelector('#flt-metode')?.addEventListener('change', (e) => {
+    f().metode = e.target.value; f().page = 1; applyFilterChange(root);
   });
   root.querySelector('#flt-akreditasi')?.addEventListener('change', (e) => {
     f().akreditasi = e.target.value; f().page = 1; applyFilterChange(root);
@@ -1457,7 +1463,9 @@ function openProfileModal() {
     active: true,
     usia: store.profile.usia || '',
     minGaji: store.profile.minGaji || '',
-    jurusan: [...(store.profile.jurusan || [])]
+    jurusan: [...(store.profile.jurusan || [])],
+    noToefl: Boolean(store.profile.noToefl),
+    metode: store.profile.metode || 'all'
   };
   modalJurQuery = '';
   backdrop.hidden = false;
@@ -1578,6 +1586,21 @@ function renderProfileModal() {
         </div>
       </div>
 
+      <div>
+        <label class="filter-label" for="pm-metode">Preferensi Metode Seleksi</label>
+        <select id="pm-metode" class="select-control">
+          <option value="all" ${draftProfile.metode === 'all' ? 'selected' : ''}>Semua metode</option>
+          ${['full_cat', 'non_cat', 'mixed', 'unknown'].map(m => `
+            <option value="${m}" ${draftProfile.metode === m ? 'selected' : ''}>${escapeHtml(METODE_META[m]?.label || m)}</option>
+          `).join('')}
+        </select>
+      </div>
+
+      <label class="check-row">
+        <input type="checkbox" id="pm-no-toefl" ${draftProfile.noToefl ? 'checked' : ''}>
+        <span>Saya belum punya sertifikat TOEFL (sembunyikan formasi wajib TOEFL)</span>
+      </label>
+
       <label class="check-row">
         <input type="checkbox" id="pm-active" ${draftProfile.active ? 'checked' : ''}>
         <span>Langsung aktifkan filter profil di halaman Jelajah</span>
@@ -1597,7 +1620,7 @@ function renderProfileModal() {
   modal.querySelector('#pm-close').onclick = closeProfileModal;
   modal.querySelector('#pm-cancel').onclick = closeProfileModal;
   modal.querySelector('#pm-clear').onclick = () => {
-    store.saveProfile({ active: false, usia: '', minGaji: '', jurusan: [] });
+    store.saveProfile({ active: false, usia: '', minGaji: '', jurusan: [], noToefl: false, metode: 'all' });
     closeProfileModal();
     showToast('Profil dikosongkan');
   };
@@ -1610,13 +1633,17 @@ function renderProfileModal() {
     const v = parseFloat(e.target.value);
     draftProfile.minGaji = !Number.isNaN(v) && v > 0 ? String(Math.round(v * 1_000_000)) : '';
   };
+  modal.querySelector('#pm-metode').onchange = (e) => { draftProfile.metode = e.target.value; };
+  modal.querySelector('#pm-no-toefl').onchange = (e) => { draftProfile.noToefl = e.target.checked; };
   modal.querySelector('#pm-active').onchange = (e) => { draftProfile.active = e.target.checked; };
   modal.querySelector('#pm-save').onclick = () => {
     const usiaVal = modal.querySelector('#pm-usia').value.trim();
     const gajiNum = parseFloat(modal.querySelector('#pm-gaji').value);
     draftProfile.usia = usiaVal;
     draftProfile.minGaji = !Number.isNaN(gajiNum) && gajiNum > 0 ? String(Math.round(gajiNum * 1_000_000)) : '';
-    const hasAny = draftProfile.jurusan.length > 0 || draftProfile.usia || draftProfile.minGaji;
+    draftProfile.metode = modal.querySelector('#pm-metode').value || 'all';
+    draftProfile.noToefl = modal.querySelector('#pm-no-toefl').checked;
+    const hasAny = draftProfile.jurusan.length > 0 || draftProfile.usia || draftProfile.minGaji || draftProfile.noToefl || (draftProfile.metode && draftProfile.metode !== 'all');
     store.saveProfile({ ...draftProfile, active: hasAny ? draftProfile.active : false });
     closeProfileModal();
     showToast('Profil pencocokan disimpan ✓');

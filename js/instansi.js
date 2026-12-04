@@ -5,7 +5,7 @@
 // js/instansi.js — Direktori Portal Resmi Instansi & Akses PDF Pengumuman Cepat
 
   const {
-    store, PROVINCES, renderInstansiLogo, escapeHtml, stripHtmlTags,
+    store, PROVINCES, INSTANSI_RESMI_CPNS_2026, renderInstansiLogo, escapeHtml, stripHtmlTags,
     fmtNum, fmtSalaryRange, fmtSalaryFull, fmtDateID, fmtDateTimeID,
     syncHashFromState, showToast
   } = window.CASNHub;
@@ -47,15 +47,13 @@ function buildInstansiSummaryPrintHtml(entry) {
     .filter(x => x.text);
 
   const reks = (store.tahapan || []).filter(t => t.instansi === entry.name);
-  const rek = reks.find(t => t.pengadaan === 'CPNS')
-    || reks.find(t => t.pengadaan !== 'Sekolah Kedinasan')
-    || reks[0];
+  const rek = reks[0];
   const salStr = entry.gajiMin || entry.gajiMax ? fmtSalaryFull([entry.gajiMin, entry.gajiMax]) : 'Belum dicantumkan';
 
   return `
     <div class="print-sheet-head">
       <div>
-        <div class="print-sheet-kicker">RINGKASAN FORMASI CASN 2026 · DICETAK ${escapeHtml(fmtDateTimeID(new Date().toISOString()))}</div>
+        <div class="print-sheet-kicker">RINGKASAN FORMASI CPNS 2026 · DICETAK ${escapeHtml(fmtDateTimeID(new Date().toISOString()))}</div>
         <h1>${escapeHtml(entry.name)}</h1>
         <p class="print-sheet-meta">
           Portal Resmi: ${escapeHtml(entry.portalUrl || entry.casnUrl || '—')}
@@ -68,7 +66,6 @@ function buildInstansiSummaryPrintHtml(entry) {
       <div><strong>${fmtNum(entry.formasiCount)}</strong><span>Total Formasi</span></div>
       <div><strong>${fmtNum(entry.kebutuhanCount)}</strong><span>Kebutuhan Kursi</span></div>
       <div><strong>${escapeHtml(salStr)}</strong><span>Rentang Gaji</span></div>
-      <div><strong>${escapeHtml(entry.pengadaanList.join(', ') || '—')}</strong><span>Pengadaan</span></div>
     </div>
 
     ${topJabs.length ? `
@@ -77,7 +74,6 @@ function buildInstansiSummaryPrintHtml(entry) {
         <thead>
           <tr>
             <th>Jabatan</th>
-            <th>Pengadaan</th>
             <th>Jenjang</th>
             <th>Lokasi</th>
             <th>Kursi</th>
@@ -88,7 +84,6 @@ function buildInstansiSummaryPrintHtml(entry) {
           ${topJabs.map(j => `
             <tr>
               <td>${escapeHtml(j.jab)}</td>
-              <td>${escapeHtml(j.peng)}</td>
               <td>${escapeHtml(j.gp)}</td>
               <td class="mono">${fmtNum(j.locs)}</td>
               <td class="mono"><strong>${fmtNum(j.slots)}</strong></td>
@@ -158,10 +153,10 @@ function printInstansiSummaryPdf(entry) {
 
 function getFilteredInstansiEntries(list, f) {
   const q = (f.q || '').trim().toLowerCase();
+  const flt = f.filter === 'has_pdf' ? 'active' : f.filter;
   return list.filter(entry => {
-    if (f.filter === 'active' && entry.formasiCount === 0) return false;
-    if (f.filter === 'has_pdf' && (!entry.pdfs || entry.pdfs.length === 0)) return false;
-    if (f.filter === 'upcoming' && entry.formasiCount > 0) return false;
+    if (flt === 'active' && entry.formasiCount === 0 && (!entry.pdfs || entry.pdfs.length === 0)) return false;
+    if (flt === 'upcoming' && entry.formasiCount > 0) return false;
     if (q) {
       const hay = [
         entry.short,
@@ -186,16 +181,20 @@ function renderInstansiView() {
 
   if (!root.querySelector('#inst-shell')) {
     const activeCnt = all.filter(x => x.formasiCount > 0).length;
-    const directPdfInstCnt = all.filter(x => x.pdfs && x.pdfs.length > 0).length;
     const totalPdfFiles = all.reduce((acc, x) => acc + (x.pdfs?.length || 0), 0);
     const upcomingCnt = all.filter(x => x.formasiCount === 0).length;
+
+    const resmiCfg = store.instansiResmi || INSTANSI_RESMI_CPNS_2026;
+    const kemCount = resmiCfg?.kementerian?.length || 0;
+    const lemCount = resmiCfg?.lembaga?.length || 0;
 
     root.innerHTML = `
       <div id="inst-shell">
         <div class="hero-strip">
           <div>
             <h1 class="hero-title">Portal Resmi &amp; PDF Pengumuman Instansi</h1>
-            <p class="hero-sub">Tautan file PDF pengumuman CPNS/CASN 2026 langsung dari situs resmi masing-masing instansi — klik langsung untuk membuka atau mengunduh PDF.</p>
+            <p class="hero-sub">Tautan file PDF pengumuman CPNS 2026 langsung dari situs resmi masing-masing instansi — klik langsung untuk membuka atau mengunduh PDF.</p>
+            <p class="hero-meta">Sesuai pengumuman resmi BKN (${escapeHtml(resmiCfg?.dasar || 'Surat BKN 7758')}): ${kemCount} kementerian · ${lemCount} lembaga.</p>
           </div>
           <div class="kpi-inline">
             <div class="kpi-chip">
@@ -203,16 +202,12 @@ function renderInstansiView() {
               <span class="kpi-chip-lbl">Total Instansi</span>
             </div>
             <div class="kpi-chip">
-              <span class="kpi-chip-val" style="color:var(--accent-text);">${fmtNum(directPdfInstCnt)}</span>
-              <span class="kpi-chip-lbl">Instansi Ada PDF (${fmtNum(totalPdfFiles)} file)</span>
-            </div>
-            <div class="kpi-chip">
               <span class="kpi-chip-val" style="color:var(--emerald-text);">${fmtNum(activeCnt)}</span>
-              <span class="kpi-chip-lbl">Formasi Aktif</span>
+              <span class="kpi-chip-lbl">Formasi Aktif · ${fmtNum(totalPdfFiles)} PDF</span>
             </div>
             <div class="kpi-chip">
               <span class="kpi-chip-val">${fmtNum(upcomingCnt)}</span>
-              <span class="kpi-chip-lbl">Menunggu Formasi</span>
+              <span class="kpi-chip-lbl">Menunggu Formasi SSCASN</span>
             </div>
           </div>
         </div>
@@ -224,10 +219,9 @@ function renderInstansiView() {
             <button type="button" class="search-clear" id="inst-q-clear" style="right:8px;" aria-label="Hapus pencarian" ${f.q ? '' : 'hidden'}>×</button>
           </div>
           <div class="pill-toggle-group inst-flt-pills" id="inst-flt-pills" role="group" aria-label="Filter daftar instansi">
-            <button type="button" class="pill-opt ${f.filter === 'all' ? 'active' : ''}" data-inst-flt="all">Semua (${all.length})</button>
-            <button type="button" class="pill-opt ${f.filter === 'has_pdf' ? 'active' : ''}" data-inst-flt="has_pdf">Ada PDF Langsung (${directPdfInstCnt})</button>
-            <button type="button" class="pill-opt ${f.filter === 'active' ? 'active' : ''}" data-inst-flt="active">Ada Formasi (${activeCnt})</button>
-            <button type="button" class="pill-opt ${f.filter === 'upcoming' ? 'active' : ''}" data-inst-flt="upcoming">Menunggu Formasi (${upcomingCnt})</button>
+            <button type="button" class="pill-opt ${f.filter === 'all' ? 'active' : ''}" data-inst-flt="all">Semua</button>
+            <button type="button" class="pill-opt ${f.filter === 'active' || f.filter === 'has_pdf' ? 'active' : ''}" data-inst-flt="active">Formasi &amp; PDF</button>
+            <button type="button" class="pill-opt ${f.filter === 'upcoming' ? 'active' : ''}" data-inst-flt="upcoming">Menunggu Formasi SSCASN</button>
           </div>
         </div>
 
@@ -247,8 +241,9 @@ function syncInstansiControls(root, f) {
   if (qEl && document.activeElement !== qEl && qEl.value !== f.q) qEl.value = f.q;
   const clearBtn = root.querySelector('#inst-q-clear');
   if (clearBtn) clearBtn.hidden = !f.q;
+  const activeFlt = f.filter === 'has_pdf' ? 'active' : f.filter;
   root.querySelectorAll('#inst-flt-pills [data-inst-flt]').forEach(btn => {
-    btn.classList.toggle('active', btn.dataset.instFlt === f.filter);
+    btn.classList.toggle('active', btn.dataset.instFlt === activeFlt);
   });
 }
 
@@ -296,7 +291,7 @@ function renderInstansiCard(entry) {
                 : ''}
               ${entry.formasiCount > 0
                 ? `<span class="tag tag-emerald">Aktif</span>`
-                : `<span class="tag">Portal Siap</span>`}
+                : `<span class="tag tag-amber">Menunggu Formasi</span>`}
               ${entry.isLatestUpdate ? `<span class="tag tag-amber">Update Baru</span>` : ''}
             </div>
             <div class="inst-card-fullname" title="${escapeHtml(entry.name)}">${escapeHtml(entry.name)}</div>
@@ -308,12 +303,11 @@ function renderInstansiCard(entry) {
         <div class="tag-row">
           <span class="tag mono">${fmtNum(entry.kebutuhanCount)} kursi</span>
           <span class="tag mono">${fmtNum(entry.formasiCount)} formasi</span>
-          ${entry.pengadaanList.map(p => `<span class="tag ${p === 'CPNS' ? 'tag-blue' : 'tag-violet'}">${escapeHtml(p)}</span>`).join('')}
           ${sal ? `<span class="tag tag-emerald mono">${sal}</span>` : ''}
         </div>
       ` : `
         <p class="inst-card-muted">
-          Belum masuk ke daftar formasi SSCASN — tautan PDF dan portal resmi instansi tetap bisa diakses langsung di bawah.
+          Termasuk instansi resmi CPNS 2026 (Surat BKN 7758), namun formasinya belum tersedia di SSCASN — pantau portal &amp; PDF resmi instansi di bawah.
         </p>
       `}
 

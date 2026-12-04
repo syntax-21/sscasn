@@ -101,7 +101,6 @@ function downloadICS(filename, events) {
 function getFilteredLinimasa(list, f, now) {
   return list.filter(rek => {
     if (f.event && rek.event !== f.event) return false;
-    if (f.pengadaan && rek.pengadaan !== f.pengadaan) return false;
     if (f.instansi && rek.instansi !== f.instansi) return false;
     if (f.q) {
       const q = f.q.toLowerCase();
@@ -172,14 +171,14 @@ function renderPanduanResmiCard() {
     `;
   } else if (activeGuideTab === 'berkas') {
     bodyHtml = `
-      <div class="guide-subhead">Panduan Umum Format &amp; Batas Ukuran Unggah SSCASN (cek juga lampiran masing-masing instansi)</div>
+      <div class="guide-subhead">Acuan Umum Format &amp; Perkiraan Batas Ukuran Unggah SSCASN <span class="tag tag-amber" style="margin-left:6px;">Estimasi · Cek kolom unggah SSCASN</span></div>
       <div class="table-wrap" style="box-shadow:none;">
         <table class="data-table guide-table">
           <thead>
             <tr>
               <th>Dokumen</th>
               <th>Format</th>
-              <th>Maks. Ukuran</th>
+              <th>Perkiraan Maks.</th>
               <th>Catatan Penting</th>
             </tr>
           </thead>
@@ -194,6 +193,9 @@ function renderPanduanResmiCard() {
             `).join('')}
           </tbody>
         </table>
+      </div>
+      <div class="guide-footnote" style="margin-top:8px;">
+        <strong>Catatan:</strong> Batas ukuran berkas tidak seragam di seluruh instansi. Selalu ikuti angka maksimal resmi yang tertera di samping tiap kolom unggah akun SSCASN dan PDF pengumuman instansi tujuan.
       </div>
     `;
   } else if (jad) {
@@ -210,27 +212,31 @@ function renderPanduanResmiCard() {
           </div>
         `).join('')}
       </div>
+      <div class="guide-footnote" style="margin-top:8px;">
+        <strong>Catatan:</strong> Jadwal tahapan akhir (DRH &amp; Usul NIP) dapat disesuaikan oleh BKN; selalu verifikasi pembaruan jadwal resmi di SSCASN &amp; pengumuman instansi.
+      </div>
     `;
   }
 
   return `
-    <section class="guide-card" id="tl-panduan-resmi" aria-label="Panduan Resmi CPNS 2026">
-      <div class="guide-card-head">
+    <details class="guide-card guide-fold" id="tl-panduan-resmi" aria-label="Panduan Resmi CPNS 2026" ${guideOpen ? 'open' : ''}>
+      <summary class="guide-fold-summary">
         <div class="guide-head-left">
           <h2>Panduan Resmi CPNS 2026</h2>
           <span class="tag tag-emerald">Data Resmi PANRB &amp; BKN</span>
         </div>
+      </summary>
+      <div class="guide-card-head" style="margin-top:10px;">
         <div class="guide-head-right">
           <div class="pill-toggle-group" role="tablist" aria-label="Tab panduan resmi">
             <button type="button" class="pill-opt ${activeGuideTab === 'skd' ? 'active' : ''}" data-guide-tab="skd" role="tab" aria-selected="${activeGuideTab === 'skd'}">Ambang Batas SKD</button>
             <button type="button" class="pill-opt ${activeGuideTab === 'berkas' ? 'active' : ''}" data-guide-tab="berkas" role="tab" aria-selected="${activeGuideTab === 'berkas'}">Batas Berkas SSCASN</button>
             <button type="button" class="pill-opt ${activeGuideTab === 'jadwal' ? 'active' : ''}" data-guide-tab="jadwal" role="tab" aria-selected="${activeGuideTab === 'jadwal'}">Jadwal BKN 7758</button>
           </div>
-          <button type="button" class="btn-ghost" id="btn-toggle-guide" style="font-size:12px;">${guideOpen ? 'Sembunyikan' : 'Tampilkan'}</button>
         </div>
       </div>
-      ${guideOpen ? `<div class="guide-card-body">${bodyHtml}</div>` : ''}
-    </section>
+      <div class="guide-card-body">${bodyHtml}</div>
+    </details>
   `;
 }
 
@@ -238,16 +244,16 @@ function mountGuideRegion(root) {
   const host = root.querySelector('#tl-guide-region');
   if (!host) return;
   host.innerHTML = renderPanduanResmiCard();
+  const det = host.querySelector('#tl-panduan-resmi');
+  det?.addEventListener('toggle', () => {
+    guideOpen = Boolean(det.open);
+  });
   host.querySelectorAll('[data-guide-tab]').forEach(btn => {
     btn.addEventListener('click', () => {
       activeGuideTab = btn.dataset.guideTab;
       guideOpen = true;
       mountGuideRegion(root);
     });
-  });
-  host.querySelector('#btn-toggle-guide')?.addEventListener('click', () => {
-    guideOpen = !guideOpen;
-    mountGuideRegion(root);
   });
 }
 
@@ -260,14 +266,13 @@ function renderLinimasa() {
 
   if (!root.querySelector('#tl-shell')) {
     const events = [...new Set(list.map(x => x.event))].sort();
-    const pengs = [...new Set(list.map(x => x.pengadaan))].sort();
     const insts = [...new Set(list.map(x => x.instansi))].sort();
 
     root.innerHTML = `
       <div id="tl-shell">
         <div class="section-header">
           <div>
-            <h1>Linimasa &amp; Panduan CASN 2026</h1>
+            <h1>Linimasa &amp; Panduan CPNS 2026</h1>
             <p>Pantau jadwal tahapan per seleksi &amp; instansi, cek ambang batas SKD &amp; berkas resmi, serta ekspor kalender (.ics).</p>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
@@ -286,15 +291,11 @@ function renderLinimasa() {
         <div class="timeline-controls">
           <input type="search" id="tl-q" class="input-control" value="${escapeHtml(f.q)}" placeholder="Cari instansi atau tahapan…">
           <select id="tl-event" class="select-control">
-            <option value="">Semua seleksi (${events.length})</option>
+            <option value="">Semua seleksi</option>
             ${events.map(e => `<option value="${escapeHtml(e)}" ${f.event === e ? 'selected' : ''}>${escapeHtml(e)}</option>`).join('')}
           </select>
-          <select id="tl-peng" class="select-control">
-            <option value="">Semua pengadaan (${pengs.length})</option>
-            ${pengs.map(p => `<option value="${escapeHtml(p)}" ${f.pengadaan === p ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('')}
-          </select>
           <select id="tl-inst" class="select-control">
-            <option value="">Semua instansi (${insts.length})</option>
+            <option value="">Semua instansi</option>
             ${insts.map(i => `<option value="${escapeHtml(i)}" ${f.instansi === i ? 'selected' : ''}>${escapeHtml(i)}</option>`).join('')}
           </select>
           <select id="tl-status" class="select-control">
@@ -322,7 +323,6 @@ function syncLinimasaControls(root, f) {
   if (qEl && document.activeElement !== qEl && qEl.value !== f.q) qEl.value = f.q;
   const setVal = (sel, v) => { const el = root.querySelector(sel); if (el && el.value !== v) el.value = v; };
   setVal('#tl-event', f.event);
-  setVal('#tl-peng', f.pengadaan);
   setVal('#tl-inst', f.instansi);
   setVal('#tl-status', f.status);
 }
@@ -346,7 +346,7 @@ function renderLinimasaResults(root) {
     box.innerHTML = `
       <div class="empty-state">
         <h3>Jadwal tidak ditemukan</h3>
-        <p>Ubah filter instansi, jenis pengadaan, atau status tahapan.</p>
+        <p>Ubah filter instansi, seleksi, atau status tahapan.</p>
         <button type="button" class="btn-primary" id="tl-reset">Reset Filter Linimasa</button>
       </div>
     `;
@@ -380,7 +380,6 @@ function renderLinimasaResults(root) {
                 ${renderInstansiLogo(rek.instansi, 40)}
                 <div style="min-width:0;">
                   <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:4px;">
-                    <span class="tag tag-blue">${escapeHtml(rek.pengadaan)}</span>
                     <span class="tag">${escapeHtml(rek.event)}</span>
                     <span class="tag ${met.tagClass}" title="${escapeHtml(met.catatan)}">${escapeHtml(met.label)}</span>
                     ${liveStep ? `<span class="tag tag-emerald">● Sedang: ${escapeHtml(liveStep.nama)}</span>` : ''}
@@ -474,9 +473,6 @@ function bindLinimasaShellEvents(root) {
   }
   root.querySelector('#tl-event')?.addEventListener('change', (e) => {
     f().event = e.target.value; syncHashFromState(); renderLinimasaResults(root);
-  });
-  root.querySelector('#tl-peng')?.addEventListener('change', (e) => {
-    f().pengadaan = e.target.value; syncHashFromState(); renderLinimasaResults(root);
   });
   root.querySelector('#tl-inst')?.addEventListener('change', (e) => {
     f().instansi = e.target.value; syncHashFromState(); renderLinimasaResults(root);

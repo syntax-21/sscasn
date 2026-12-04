@@ -204,8 +204,8 @@ function renderAnalitikDynamic(root) {
     headBox.innerHTML = `
       <div class="section-header">
         <div>
-          <h1>Analitik Formasi CASN 2026</h1>
-          <p>${jurIdx !== '' ? `Fokus jurusan: <strong>${escapeHtml(dict.jurusan[Number(jurIdx)] || '')}</strong>` : 'Ringkasan distribusi kursi, instansi, wilayah, jenjang, dan rentang gaji lintas pengadaan.'}</p>
+          <h1>Analitik Formasi CPNS 2026</h1>
+          <p>${jurIdx !== '' ? `Fokus jurusan: <strong>${escapeHtml(dict.jurusan[Number(jurIdx)] || '')}</strong>` : 'Ringkasan distribusi kursi, instansi, wilayah, jenjang, dan rentang gaji CPNS.'}</p>
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;">
           <div class="pill-toggle-group" role="group" aria-label="Basis perhitungan">
@@ -256,9 +256,9 @@ function renderAnalitikDynamic(root) {
   bodyBox.innerHTML = `
     <div class="kpi-grid-4">
       <div class="kpi-card">
-        <div class="kpi-card-label">Total Formasi</div>
+        <div class="kpi-card-label">Lowongan Penempatan</div>
         <div class="kpi-card-value">${fmtNum(summary.totalFormasi)}</div>
-        <div class="kpi-card-sub">Lowongan jabatan unik</div>
+        <div class="kpi-card-sub">Baris lowongan per penempatan</div>
       </div>
       <div class="kpi-card">
         <div class="kpi-card-label">Total Kebutuhan</div>
@@ -299,19 +299,9 @@ function renderAnalitikDynamic(root) {
 
       <div class="chart-card">
         <div class="chart-card-head">
-          <h2>Jenis Pengadaan &amp; Formasi</h2>
+          <h2>Jenis Formasi</h2>
           <span>Berdasarkan ${unitLabel}</span>
         </div>
-        ${renderBars(
-          summary.topPeng.map(([idx, val]) => ({
-            label: dict.pengadaan[idx],
-            val,
-            attr: `data-jump-peng="${idx}"`
-          })),
-          unitLabel,
-          'emerald'
-        )}
-        <div style="height:16px;"></div>
         <div style="font-size:12px;font-weight:700;color:var(--ink-3);margin-bottom:8px;text-transform:uppercase;">Kategori Formasi</div>
         ${renderBars(
           summary.topJenis.map(([idx, val]) => ({
@@ -566,7 +556,7 @@ function renderUpdateHistory(upd) {
     <div class="chart-card" id="riwayat">
       <div class="chart-card-head">
         <h2>Riwayat Pembaruan Data</h2>
-        <span>Total ${fmtNum(upd.total || recent.length)} catatan sinkronisasi</span>
+        <span>Total ${fmtNum(upd.total || recent.length)} catatan sinkronisasi portal SSCASN (CPNS + PPPK)</span>
       </div>
       <div class="history-list">
         ${recent.map(u => {
@@ -643,7 +633,6 @@ function bindAnalitikBodyEvents(bodyBox) {
   });
 
   bindActivate(bodyBox, '[data-jump-inst]', el => store.jumpToExplorer({ instansi: el.dataset.jumpInst, jurusan: jurFilter }));
-  bindActivate(bodyBox, '[data-jump-peng]', el => store.jumpToExplorer({ pengadaan: el.dataset.jumpPeng, jurusan: jurFilter }));
   bindActivate(bodyBox, '[data-jump-jenis]', el => store.jumpToExplorer({ jenis: el.dataset.jumpJenis, jurusan: jurFilter }));
   bindActivate(bodyBox, '[data-jump-metode]', el => store.jumpToExplorer({ metode: el.dataset.jumpMetode, jurusan: jurFilter }));
   bindActivate(bodyBox, '[data-jump-akr]', el => store.jumpToExplorer({ akreditasi: el.dataset.jumpAkr, jurusan: jurFilter }));

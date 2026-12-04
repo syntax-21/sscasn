@@ -38,7 +38,7 @@ function renderCompareDock() {
 
 function getProfileMatchBadges(r) {
   const p = store.profile;
-  const hasAny = (p.jurusan && p.jurusan.length > 0) || p.usia || p.minGaji;
+  const hasAny = (p.jurusan && p.jurusan.length > 0) || p.usia || p.minGaji || p.noToefl || (p.metode && p.metode !== 'all');
   if (!hasAny) return `<span style="color:var(--ink-3);font-size:12px;">Profil belum diatur</span>`;
 
   const badges = [];
@@ -55,6 +55,13 @@ function getProfileMatchBadges(r) {
   if (p.minGaji && r.g) {
     const ok = r._gMax >= Number(p.minGaji);
     badges.push(ok ? `<span class="tag tag-emerald">✓ Target gaji</span>` : `<span class="tag tag-amber">Gaji di bawah target</span>`);
+  }
+  if (p.noToefl) {
+    badges.push(r._hasToefl ? `<span class="tag tag-rose">× Wajib TOEFL</span>` : `<span class="tag tag-emerald">✓ Tanpa TOEFL</span>`);
+  }
+  if (p.metode && p.metode !== 'all') {
+    const ok = r._metode === p.metode;
+    badges.push(ok ? `<span class="tag tag-emerald">✓ Metode cocok</span>` : `<span class="tag tag-amber">Metode beda</span>`);
   }
   return `<div class="tag-row">${badges.join('')}</div>`;
 }
@@ -167,11 +174,10 @@ function renderCompareView() {
             `).join('')}
           </tr>
           <tr>
-            <td class="cmp-row-lbl">Pengadaan &amp; Jenis</td>
+            <td class="cmp-row-lbl">Jenis Formasi</td>
             ${items.map(r => `
               <td>
-                <span class="tag tag-blue">${escapeHtml(dict.pengadaan[r.p])}</span>
-                <span class="tag" style="margin-left:4px;">${escapeHtml(dict.jenis[r.jf])}</span>
+                <span class="tag">${escapeHtml(dict.jenis[r.jf])}</span>
               </td>
             `).join('')}
           </tr>
@@ -202,8 +208,8 @@ function renderCompareView() {
             }).join('')}
           </tr>
           <tr>
-            <td class="cmp-row-lbl">Syarat TOEFL / Bahasa</td>
-            ${items.map(r => `<td>${r._hasToefl ? '<span class="tag tag-amber">Wajib Sertifikat Bahasa</span>' : '<span class="tag tag-emerald">Tidak Ada Syarat TOEFL</span>'}</td>`).join('')}
+            <td class="cmp-row-lbl">Syarat TOEFL</td>
+            ${items.map(r => `<td>${r._hasToefl ? '<span class="tag tag-amber">Wajib TOEFL</span>' : '<span class="tag tag-emerald">Tanpa TOEFL</span>'}</td>`).join('')}
           </tr>
           <tr>
             <td class="cmp-row-lbl">Metode Seleksi</td>
@@ -286,6 +292,20 @@ function renderFavoritesView() {
 
   const dict = store.dict;
   const allItems = [...store.favorites].map(id => store.rowMap.get(id)).filter(Boolean);
+  const hiddenFav = [...store.favorites].filter(id => !store.rowMap.has(id)).length;
+  const hiddenNoticeHtml = hiddenFav > 0 ? `
+    <div class="info-notice" id="fav-hidden-notice">
+      <span><strong>${hiddenFav}</strong> formasi favorit disembunyikan karena bukan CPNS atau sudah tidak tersedia di SSCASN.</span>
+      <button type="button" class="btn-outline" id="fav-prune-btn" style="height:28px;font-size:12px;">Bersihkan</button>
+    </div>
+  ` : '';
+  const bindPruneBtn = () => {
+    root.querySelector('#fav-prune-btn')?.addEventListener('click', () => {
+      const n = store.pruneMissingFavorites();
+      showToast(`${n} favorit dibersihkan`);
+      renderFavoritesView();
+    });
+  };
 
   if (!allItems.length) {
     root.innerHTML = `
@@ -299,6 +319,7 @@ function renderFavoritesView() {
           <input type="file" id="fav-import-file" accept=".json,application/json" hidden>
         </div>
       </div>
+      ${hiddenNoticeHtml}
       <div class="empty-state">
         <h3>Belum ada formasi favorit</h3>
         <p>Tekan ikon bintang <strong>★</strong> pada formasi yang menarik perhatianmu saat menjelajah.</p>
@@ -306,6 +327,7 @@ function renderFavoritesView() {
       </div>
     `;
     bindBackupImportEvents(root);
+    bindPruneBtn();
     return;
   }
 
@@ -340,6 +362,8 @@ function renderFavoritesView() {
         <button type="button" class="btn-primary-sm" id="fav-export-csv">↓ Ekspor ke CSV</button>
       </div>
     </div>
+
+    ${hiddenNoticeHtml}
 
     <div class="timeline-controls" style="margin-bottom:14px;">
       <input type="search" id="fav-q" class="input-control" value="${escapeHtml(favSearchQuery)}" placeholder="Cari di favorit atau catatan pribadi…">
@@ -388,7 +412,6 @@ function renderFavoritesView() {
               </div>
 
               <div class="tag-row">
-                <span class="tag tag-blue">${escapeHtml(dict.pengadaan[r.p])}</span>
                 <span class="tag mono">${fmtNum(r.n)} kursi</span>
                 ${sal ? `<span class="tag tag-emerald mono">${sal}</span>` : ''}
                 <span class="tag ${doneReq === totalReq && totalReq > 0 ? 'tag-emerald' : 'tag-amber'} mono">Berkas ${doneReq}/${totalReq}</span>
@@ -410,6 +433,7 @@ function renderFavoritesView() {
   `;
 
   bindBackupImportEvents(root);
+  bindPruneBtn();
 
   const favQ = root.querySelector('#fav-q');
   if (favQ) {

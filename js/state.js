@@ -267,7 +267,7 @@ const SKD_PASSING_GRADE = {
   totalSoal: 110,
   skorMaks: 550,
   integrasi: 'SKD 40% + SKB 60% (peserta SKB maks. 3× kebutuhan jabatan)',
-  skd2024: 'Pelamar dapat memakai nilai SKD TA 2024 bila NIK & jenjang pendidikan sama, memenuhi NAB 2026 sesuai jalur, dan lulus administrasi 2026.',
+  skd2024: 'Opsional: pelamar dapat memilih memakai nilai SKD TA 2024 bila NIK & jenjang pendidikan sama, memenuhi NAB 2026 sesuai jalur, dan lulus administrasi 2026 (jika dipakai, tidak dapat mengikuti ujian SKD 2026).',
   materi: [
     { kode: 'TWK', nama: 'Tes Wawasan Kebangsaan', soal: 30, skorMaks: 150, ambangUmum: 65, bobot: 'Benar +5, Salah/Kosong 0' },
     { kode: 'TIU', nama: 'Tes Intelegensi Umum', soal: 35, skorMaks: 175, ambangUmum: 80, bobot: 'Benar +5, Salah/Kosong 0' },
@@ -275,9 +275,10 @@ const SKD_PASSING_GRADE = {
   ],
   jalur: [
     { nama: 'Kebutuhan Umum', syarat: 'TWK ≥ 65 · TIU ≥ 80 · TKP ≥ 166' },
-    { nama: 'Lulusan Terbaik (Cum Laude)', syarat: 'Kumulatif SKD ≥ 311 · TIU ≥ 85' },
+    { nama: 'Lulusan Terbaik (Cum Laude) & Diaspora', syarat: 'Kumulatif SKD ≥ 311 · TIU ≥ 85' },
     { nama: 'Penyandang Disabilitas', syarat: 'Kumulatif SKD ≥ 286 · TIU ≥ 60' },
-    { nama: 'Putra/Putri Papua', syarat: 'Kumulatif SKD ≥ 286 · TIU ≥ 60' }
+    { nama: 'Putra/Putri Papua', syarat: 'Kumulatif SKD ≥ 286 · TIU ≥ 60' },
+    { nama: 'Olahragawan Berprestasi', syarat: 'Sesuai nilai terendah peserta kategori (KepmenPANRB 674/2026)' }
   ]
 };
 
@@ -304,7 +305,42 @@ const JADWAL_RESMI_BKN = {
     { tahap: 'Pelaksanaan SKB CAT BKN', tanggal: '30 Mar – 6 Apr 2027' },
     { tahap: 'Pelaksanaan SKB Non-CAT', tanggal: '3 – 12 Apr 2027' },
     { tahap: 'Pengumuman Hasil Akhir CPNS', tanggal: '15 – 20 Apr 2027' },
-    { tahap: 'Pengisian DRH & Usul Penetapan NIP', tanggal: '3 – 22 Mei 2027' }
+    { tahap: 'Pengisian DRH NIP CPNS', tanggal: '3 – 17 Mei 2027' },
+    { tahap: 'Usul Penetapan NIP CPNS', tanggal: '8 – 22 Mei 2027' }
+  ]
+};
+
+const INSTANSI_RESMI_CPNS_2026 = {
+  dasar: 'Surat Kepala BKN No. 7758/B-KS.04.01/SD/K/2026',
+  totalFormasiResmi: 154052,
+  pendaftaran: { mulai: '2026-11-27 00:00:00', akhir: '2026-12-21 23:59:59' },
+  kementerian: [
+    'Kementerian Pendidikan Tinggi, Sains, dan Teknologi',
+    'Kementerian Pendidikan Dasar dan Menengah',
+    'Kementerian Kesehatan',
+    'Kementerian Agama',
+    'Kementerian Kehutanan',
+    'Kementerian Koperasi',
+    'Kementerian Pemuda dan Olahraga',
+    'Kementerian Kelautan dan Perikanan',
+    'Kementerian Hukum',
+    'Kementerian Imigrasi dan Pemasyarakatan',
+    'Kementerian Hak Asasi Manusia',
+    'Kementerian Kependudukan Dan Pembangunan Keluarga/Badan Kependudukan Dan Keluarga Berencana Nasional',
+    'Kementerian Luar Negeri',
+    'Kementerian Keuangan',
+    'Kementerian Pertanian'
+  ],
+  lembaga: [
+    'Badan Pengawasan Keuangan dan Pembangunan',
+    'Badan Gizi Nasional',
+    'Mahkamah Agung RI',
+    'Kejaksaan Republik Indonesia',
+    'Badan Pusat Statistik',
+    'Badan Pemeriksa Keuangan',
+    'Badan Intelijen Negara',
+    'Badan Siber dan Sandi Negara',
+    'Kepolisian Negara'
   ]
 };
 
@@ -539,8 +575,9 @@ function sortJenjangTokens(tokens) {
 
 // LocalStorage helpers
 const isPlainObj = (v) => Boolean(v && typeof v === 'object' && !Array.isArray(v));
+const PROFILE_METODE_VALUES = ['all', 'full_cat', 'non_cat', 'mixed', 'unknown'];
 function normalizeProfile(raw) {
-  const base = { active: false, usia: '', jurusan: [], minGaji: '' };
+  const base = { active: false, usia: '', jurusan: [], minGaji: '', noToefl: false, metode: 'all' };
   if (!isPlainObj(raw)) return base;
   return {
     ...base,
@@ -548,7 +585,26 @@ function normalizeProfile(raw) {
     active: Boolean(raw.active),
     usia: raw.usia == null ? '' : String(raw.usia),
     minGaji: raw.minGaji == null ? '' : String(raw.minGaji),
-    jurusan: Array.isArray(raw.jurusan) ? raw.jurusan.filter(Number.isInteger) : []
+    jurusan: Array.isArray(raw.jurusan) ? raw.jurusan.filter(Number.isInteger) : [],
+    noToefl: Boolean(raw.noToefl),
+    metode: PROFILE_METODE_VALUES.includes(raw.metode) ? raw.metode : 'all'
+  };
+}
+function normalizeInstansiResmi(raw) {
+  if (!isPlainObj(raw)) return null;
+  const kem = Array.isArray(raw.kementerian) ? raw.kementerian.filter(x => typeof x === 'string' && x.trim()) : null;
+  const lem = Array.isArray(raw.lembaga) ? raw.lembaga.filter(x => typeof x === 'string' && x.trim()) : null;
+  if (!kem || !kem.length || !lem || !lem.length) return null;
+  const pend = isPlainObj(raw.pendaftaran) ? raw.pendaftaran : {};
+  return {
+    dasar: typeof raw.dasar === 'string' && raw.dasar.trim() ? raw.dasar.trim() : INSTANSI_RESMI_CPNS_2026.dasar,
+    totalFormasiResmi: Number(raw.totalFormasiResmi) > 0 ? Number(raw.totalFormasiResmi) : INSTANSI_RESMI_CPNS_2026.totalFormasiResmi,
+    pendaftaran: {
+      mulai: typeof pend.mulai === 'string' && pend.mulai.trim() ? pend.mulai.trim() : INSTANSI_RESMI_CPNS_2026.pendaftaran.mulai,
+      akhir: typeof pend.akhir === 'string' && pend.akhir.trim() ? pend.akhir.trim() : INSTANSI_RESMI_CPNS_2026.pendaftaran.akhir
+    },
+    kementerian: kem,
+    lembaga: lem
   };
 }
 function loadLS(key, fallback, validate) {
@@ -618,7 +674,13 @@ const store = {
   portalDirectory: [],
   portalByInstansi: new Map(),
   instansiStatsByIdx: new Map(),
+  instansiResmi: INSTANSI_RESMI_CPNS_2026,
+  instansiResmiStats: { total: 24, aktif: 0, menunggu: [] },
+  cpnsPengIdx: -1,
+  activeInstansiIdx: [],
+  activeEventIdx: [],
   jenisCounts: [],
+  metodeCounts: { full_cat: 0, non_cat: 0, mixed: 0, unknown: 0 },
   akreditasiCounts: { tanpa_akreditasi: 0, terakreditasi: 0, bebas_peringkat: 0, min_b: 0, min_a: 0, unknown: 0 },
   disabilitasStats: { formasi: 0, kebutuhan: 0 },
   meta: null,
@@ -680,6 +742,24 @@ const store = {
     this.favorites.clear();
     saveLS('favorites', []);
     this.notify('fav');
+  },
+
+  pruneMissingFavorites() {
+    if (!this.loaded) return 0;
+    const removed = [];
+    for (const id of [...this.favorites]) {
+      if (!this.rowMap.has(id)) {
+        this.favorites.delete(id);
+        delete this.notes[id];
+        removed.push(id);
+      }
+    }
+    if (removed.length > 0) {
+      saveLS('favorites', [...this.favorites]);
+      saveLS('notes', this.notes);
+      this.notify('fav');
+    }
+    return removed.length;
   },
 
   toggleCompare(id) {
@@ -890,7 +970,19 @@ function getEffectiveFilters() {
   const effUsia = f.usia !== '' ? Number(f.usia) : (p.active && p.usia !== '' ? Number(p.usia) : null);
   const effMinGaji = f.minGaji !== '' ? Number(f.minGaji) : (p.active && p.minGaji !== '' ? Number(p.minGaji) : null);
   const effMaxGaji = f.maxGaji !== '' ? Number(f.maxGaji) : null;
-  return { effJur, effUsia, effMinGaji, effMaxGaji };
+  const effToeflMode = f.toeflMode !== 'all' ? f.toeflMode : (p.active && p.noToefl ? 'no' : 'all');
+  const effMetode = f.metode && f.metode !== 'all' ? f.metode : (p.active && p.metode && p.metode !== 'all' ? p.metode : 'all');
+  return { effJur, effUsia, effMinGaji, effMaxGaji, effToeflMode, effMetode };
+}
+
+function getPendaftaranStatus(now = new Date()) {
+  const pend = store.instansiResmi?.pendaftaran || INSTANSI_RESMI_CPNS_2026.pendaftaran;
+  const st = getStageStatus(pend.mulai, pend.akhir, now);
+  return {
+    ...st,
+    mulaiLabel: fmtDateID(pend.mulai),
+    akhirLabel: fmtDateID(pend.akhir)
+  };
 }
 
 function buildHashString(route = store.route || 'jelajah') {
@@ -901,7 +993,6 @@ function buildHashString(route = store.route || 'jelajah') {
     const f = store.filters;
     if (f.q) params.set('q', f.q);
     if (f.event !== '') params.set('ev', f.event);
-    if (f.pengadaan !== '') params.set('peng', f.pengadaan);
     if (f.jenis !== '') params.set('jen', f.jenis);
     if (f.instCat && f.instCat !== 'all') params.set('icat', f.instCat);
     if (f.instansi !== '') params.set('inst', f.instansi);
@@ -934,7 +1025,6 @@ function buildHashString(route = store.route || 'jelajah') {
     const l = store.linimasa;
     if (l.q) params.set('q', l.q);
     if (l.event) params.set('ev', l.event);
-    if (l.pengadaan) params.set('peng', l.pengadaan);
     if (l.instansi) params.set('inst', l.instansi);
     if (l.status !== 'all') params.set('st', l.status);
   } else if (route === 'instansi') {
@@ -962,10 +1052,17 @@ function sanitizeStateAgainstData() {
     return Array.isArray(arr) && n >= 0 && n < arr.length ? String(n) : '';
   };
   f.instansi = validIdx(f.instansi, d.instansi);
-  f.pengadaan = validIdx(f.pengadaan, d.pengadaan);
+  if (f.instansi !== '' && Array.isArray(store.activeInstansiIdx) && !store.activeInstansiIdx.includes(Number(f.instansi))) {
+    f.instansi = '';
+  }
+  f.pengadaan = '';
   f.jenis = validIdx(f.jenis, d.jenis);
   f.event = validIdx(f.event, d.events);
+  if (f.event !== '' && Array.isArray(store.activeEventIdx) && !store.activeEventIdx.includes(Number(f.event))) {
+    f.event = '';
+  }
   f.jab = validIdx(f.jab, d.jabatan);
+  if (store.linimasa) store.linimasa.pengadaan = '';
   if (f.kab !== '') {
     if (!/^\d+$/.test(String(f.kab)) || !store.kabMap.has(Number(f.kab))) f.kab = '';
   }
@@ -1011,8 +1108,7 @@ function applyHashToState(hashStr = (typeof window !== 'undefined' ? window.loca
         if (params.has('q')) next.q = params.get('q') || '';
         const evRaw = params.get('ev');
         if (evRaw != null && /^\d+$/.test(evRaw)) next.event = evRaw;
-        const pengRaw = params.get('peng');
-        if (pengRaw != null && /^\d+$/.test(pengRaw)) next.pengadaan = pengRaw;
+        next.pengadaan = '';
         const jenRaw = params.get('jen');
         if (jenRaw != null && /^\d+$/.test(jenRaw)) next.jenis = jenRaw;
         if (['all', 'kementerian', 'lembaga'].includes(params.get('icat'))) next.instCat = params.get('icat');
@@ -1071,15 +1167,17 @@ function applyHashToState(hashStr = (typeof window !== 'undefined' ? window.loca
       store.linimasa = {
         q: params.get('q') || '',
         event: params.get('ev') || '',
-        pengadaan: params.get('peng') || '',
+        pengadaan: '',
         instansi: params.get('inst') || '',
         status: ['all', 'live', 'upcoming', 'done'].includes(params.get('st')) ? params.get('st') : 'all'
       };
       store.drawerId = null;
     } else if (route === 'instansi' && qIdx >= 0) {
+      const rawFlt = params.get('flt');
+      const mappedFlt = rawFlt === 'has_pdf' ? 'active' : rawFlt;
       store.instansiDir = {
         q: params.get('q') || '',
-        filter: ['all', 'active', 'has_pdf', 'upcoming'].includes(params.get('flt')) ? params.get('flt') : 'all'
+        filter: ['all', 'active', 'upcoming'].includes(mappedFlt) ? mappedFlt : 'all'
       };
       store.drawerId = null;
     } else {
@@ -1530,11 +1628,14 @@ async function loadAllData() {
     window.__CASN_UPDATES__ ? Promise.resolve(true) : loadDataScript('./data/updates.js', false),
     window.__CASN_METODE__ ? Promise.resolve(true) : loadDataScript('./data/metode-seleksi.js', false),
     window.__CASN_PORTALS__ ? Promise.resolve(true) : loadDataScript('./data/portal-instansi.js', false),
-    window.__CASN_PELAMAR__ ? Promise.resolve(true) : loadDataScript('./data/pelamar-bkn.js', false)
+    window.__CASN_PELAMAR__ ? Promise.resolve(true) : loadDataScript('./data/pelamar-bkn.js', false),
+    window.__CASN_INSTANSI_RESMI__ ? Promise.resolve(true) : loadDataScript('./data/instansi-resmi.js', false)
   ]);
 
   const data = window.__CASN_FORMASI__;
   if (!data || !Array.isArray(data.rows)) throw new Error('Data formasi tidak ditemukan di ./data/formasi.js');
+
+  store.instansiResmi = normalizeInstansiResmi(window.__CASN_INSTANSI_RESMI__) || INSTANSI_RESMI_CPNS_2026;
 
   store.fetchedAt = data.fetchedAt;
   store.dict = data.dict;
@@ -1543,7 +1644,7 @@ async function loadAllData() {
   store.tahapan = [];
   store.tahapanByRekId = new Map();
   if (window.__CASN_TAHAPAN__ && Array.isArray(window.__CASN_TAHAPAN__.rekrutmen)) {
-    store.tahapan = window.__CASN_TAHAPAN__.rekrutmen;
+    store.tahapan = window.__CASN_TAHAPAN__.rekrutmen.filter(t => t && t.pengadaan === 'CPNS');
     for (const rek of store.tahapan) {
       if (rek.rekrutmenId) store.tahapanByRekId.set(rek.rekrutmenId, rek);
     }
@@ -1569,6 +1670,9 @@ async function loadAllData() {
   }
 
   const { instansi, jabatan, lokasi, pengadaan, jenis, events, persyaratan } = data.dict;
+  const cpnsIdx = Array.isArray(pengadaan) ? pengadaan.indexOf('CPNS') : -1;
+  store.cpnsPengIdx = cpnsIdx;
+  const sourceRows = cpnsIdx >= 0 ? data.rows.filter(r => r.p === cpnsIdx) : [];
 
   // Map latest changed update instansi indices
   store.latestUpdatedInstansi = new Set();
@@ -1608,6 +1712,7 @@ async function loadAllData() {
   });
   const instCatByIdx = (instansi || []).map(name => getInstansiCategory(name));
   const jenisCounts = new Array((jenis || []).length).fill(0);
+  const metodeCounts = { full_cat: 0, non_cat: 0, mixed: 0, unknown: 0 };
   const akreditasiCounts = { tanpa_akreditasi: 0, terakreditasi: 0, bebas_peringkat: 0, min_b: 0, min_a: 0, unknown: 0 };
   let disFormasi = 0;
   let disKebutuhan = 0;
@@ -1638,10 +1743,13 @@ async function loadAllData() {
   store.kabList = [...store.kabMap.values()].sort((a, b) => a.name.localeCompare(b.name, 'id'));
 
   const instStatsAgg = new Map();
+  const activeEventSet = new Set();
+  const activeKabSet = new Set();
   store.rowMap = new Map();
   store.rowsByGroup = new Map();
-  store.rows = data.rows.map((r) => {
+  store.rows = sourceRows.map((r) => {
     totalKeb += r.n || 0;
+    if (typeof r.e === 'number' && r.e >= 0) activeEventSet.add(r.e);
     if (r.jf >= 0 && r.jf < jenisCounts.length) jenisCounts[r.jf]++;
     const isDisabilitas = disJenisSet.has(r.jf);
     if (isDisabilitas) {
@@ -1657,6 +1765,7 @@ async function loadAllData() {
     const kab = lInfo && typeof lInfo.kab === 'number' && lInfo.kab >= 0 ? lInfo.kab : -1;
     const provName = prov >= 0 ? PROVINCES[prov] : 'Pusat Nasional';
     const kabName = kab >= 0 ? (store.kabMap.get(kab)?.name || '') : '';
+    if (kab >= 0) activeKabSet.add(kab);
     const gMin = r.g ? (r.g[0] || 0) : 0;
     const gMax = r.g ? (r.g[1] || r.g[0] || 0) : 0;
     const hasToefl = Array.isArray(r.req) && r.req.some(([reqIdx]) => toeflReqSet.has(reqIdx));
@@ -1702,6 +1811,7 @@ async function loadAllData() {
       rek,
       dict: data.dict
     });
+    if (metodeCounts[metInfo.mode] != null) metodeCounts[metInfo.mode]++;
 
     // Aggregate per-instansi rich summary stats
     let agg = instStatsAgg.get(r.i);
@@ -1780,9 +1890,13 @@ async function loadAllData() {
 
   store.totalKebutuhan = totalKeb;
   store.jenisCounts = jenisCounts;
+  store.metodeCounts = metodeCounts;
   store.akreditasiCounts = akreditasiCounts;
   store.disabilitasStats = { formasi: disFormasi, kebutuhan: disKebutuhan };
   store.jenjangList = sortJenjangTokens(gpTokenSet);
+  store.activeInstansiIdx = [...instStatsAgg.keys()].sort((a, b) => a - b);
+  store.activeEventIdx = [...activeEventSet].sort((a, b) => a - b);
+  store.kabList = store.kabList.filter(k => activeKabSet.has(k.id));
 
   store.instansiStatsByIdx = new Map();
   for (const [idx, agg] of instStatsAgg.entries()) {
@@ -1938,8 +2052,7 @@ function buildInstansiDirectory() {
       }
     }
 
-    const bestTahapanPage = tahapanDocs.find(d => d.pengadaan === 'CPNS' || d.pengadaan === 'PPPK Teknis' || d.pengadaan === 'PPPK Guru')
-      || tahapanDocs[0];
+    const bestTahapanPage = tahapanDocs[0];
     const announcementUrl = normalizeExternalUrl(raw.pdfUrl)
       || bestTahapanPage?.url
       || (metodeSumber && metodeSumber !== portalUrl ? metodeSumber : null);
@@ -1977,10 +2090,24 @@ function buildInstansiDirectory() {
     };
   };
 
+  const resmiCfg = store.instansiResmi || INSTANSI_RESMI_CPNS_2026;
+  const resmiNames = [
+    ...resmiCfg.kementerian,
+    ...resmiCfg.lembaga
+  ];
+  const resmiKeys = new Set(resmiNames.map(normInstKey));
+  const isResmi = (entry) => {
+    const keys = [entry.name, entry.short, ...(entry.aliases || [])].filter(Boolean).map(normInstKey);
+    return keys.some(k => resmiKeys.has(k));
+  };
+
   for (const item of curated) {
     const instIdx = findDictIdx(item);
     if (instIdx >= 0) matchedDictIndices.add(instIdx);
-    dir.push(createEntry(item, instIdx));
+    const entry = createEntry(item, instIdx);
+    entry.isResmi = isResmi(entry);
+    if (!entry.isResmi && entry.formasiCount === 0) continue;
+    dir.push(entry);
   }
 
   // Auto-include any newly synced instansi from formasi.js not yet in portal-instansi.js
@@ -1988,7 +2115,22 @@ function buildInstansiDirectory() {
     if (matchedDictIndices.has(i)) continue;
     const name = dictInst[i];
     const badge = getInstansiBadge(i, name);
-    dir.push(createEntry({ short: badge.abbr, name, aliases: [], portal: '', casnUrl: '', pdfUrl: '' }, i));
+    const entry = createEntry({ short: badge.abbr, name, aliases: [], portal: '', casnUrl: '', pdfUrl: '' }, i);
+    entry.isResmi = isResmi(entry);
+    if (!entry.isResmi && entry.formasiCount === 0) continue;
+    dir.push(entry);
+  }
+
+  const presentKeys = new Set(dir.map(e => normInstKey(e.name)));
+  for (const name of resmiNames) {
+    const key = normInstKey(name);
+    if (presentKeys.has(key)) continue;
+    const instIdx = dictInst.findIndex(d => normInstKey(d) === key);
+    const badge = getInstansiBadge(instIdx, name);
+    const entry = createEntry({ short: badge.abbr, name, aliases: [], portal: '', casnUrl: '', pdfUrl: '' }, instIdx);
+    entry.isResmi = true;
+    dir.push(entry);
+    presentKeys.add(key);
   }
 
   // Sort: active formasi first (by kebutuhan desc), then portal-ready upcoming instansi alphabetically
@@ -2001,6 +2143,11 @@ function buildInstansiDirectory() {
   });
 
   store.portalDirectory = dir;
+  store.instansiResmiStats = {
+    total: resmiNames.length,
+    aktif: dir.filter(e => e.isResmi && e.formasiCount > 0).length,
+    menunggu: dir.filter(e => e.isResmi && e.formasiCount === 0).map(e => e.short)
+  };
   store.portalByInstansi = new Map();
   for (const entry of dir) {
     if (entry.instIdx >= 0) store.portalByInstansi.set(entry.instIdx, entry);
@@ -2118,7 +2265,8 @@ function rowMatchesBaseFilters(r, f, effUsia, effMinGaji, effMaxGaji, tokens, di
 function getFilteredRowsWithMeta() {
   const f = store.filters;
   const dict = store.dict;
-  const { effJur, effUsia, effMinGaji, effMaxGaji } = getEffectiveFilters();
+  const { effJur, effUsia, effMinGaji, effMaxGaji, effToeflMode, effMetode } = getEffectiveFilters();
+  const fEff = { ...f, toeflMode: effToeflMode, metode: effMetode };
 
   const tokens = f.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
   const hasJurFilter = effJur.size > 0;
@@ -2128,7 +2276,7 @@ function getFilteredRowsWithMeta() {
 
   for (let idx = 0; idx < store.rows.length; idx++) {
     const r = store.rows[idx];
-    if (!rowMatchesBaseFilters(r, f, effUsia, effMinGaji, effMaxGaji, tokens, dict)) continue;
+    if (!rowMatchesBaseFilters(r, fEff, effUsia, effMinGaji, effMaxGaji, tokens, dict)) continue;
 
     if (hasJurFilter) {
       if (!r.jur || r.jur.length === 0) {
@@ -2260,6 +2408,7 @@ function getGroupedRows(rows, sortMode = store.filters.sort) {
     SKD_PASSING_GRADE,
     SSCASN_FILE_LIMITS,
     JADWAL_RESMI_BKN,
+    INSTANSI_RESMI_CPNS_2026,
     stripHtmlTags,
     getReqDocCategory,
     extractReqBadgesFromText,
@@ -2297,6 +2446,7 @@ function getGroupedRows(rows, sortMode = store.filters.sort) {
     store,
     getRelatedTahapan,
     getEffectiveFilters,
+    getPendaftaranStatus,
     buildHashString,
     getJelajahHash,
     syncHashFromState,

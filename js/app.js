@@ -42,7 +42,7 @@ function updateTopbarUI() {
   const profLbl = document.getElementById('profile-btn-label');
   if (profBtn && profLbl) {
     const p = store.profile;
-    const hasAny = (p.jurusan?.length > 0) || p.usia || p.minGaji;
+    const hasAny = (p.jurusan?.length > 0) || p.usia || p.minGaji || p.noToefl || (p.metode && p.metode !== 'all');
     profBtn.classList.toggle('has-profile', Boolean(hasAny && p.active));
     if (hasAny && p.active) {
       profLbl.textContent = p.jurusan?.length ? `Profil (${p.jurusan.length} jur)` : 'Profil Aktif';

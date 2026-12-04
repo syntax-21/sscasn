@@ -165,13 +165,12 @@ function renderDetailDrawer() {
         <h2 id="drawer-title" style="margin:0;font-size:17px;font-weight:800;line-height:1.3;">${escapeHtml(jab)}</h2>
         <div style="margin-top:6px;font-size:12.5px;color:var(--ink-2);">${escapeHtml(loc)} · <strong>${escapeHtml(prov)}</strong></div>
         <div class="tag-row" style="margin-top:8px;">
-          <span class="tag tag-blue">${escapeHtml(peng)}</span>
           <span class="tag ${metode.tagClass}">${escapeHtml(metode.label)}</span>
           <span class="tag ${akreditasi.tagClass}" title="${escapeHtml(akreditasi.catatan)}">${escapeHtml(akreditasi.shortLabel)}</span>
           <span class="tag">${escapeHtml(jenis)}</span>
           <span class="tag">${escapeHtml(eventName)}</span>
           ${r.str ? `<span class="tag tag-rose">Wajib STR</span>` : `<span class="tag tag-emerald">Tanpa STR</span>`}
-          ${r._hasToefl ? `<span class="tag tag-amber">Wajib Bahasa / TOEFL</span>` : ''}
+          ${r._hasToefl ? `<span class="tag tag-amber">Wajib TOEFL</span>` : ''}
         </div>
       </div>
       <button type="button" class="icon-btn" id="drawer-close" aria-label="Tutup panel">×</button>
@@ -198,33 +197,40 @@ function renderDetailDrawer() {
       </div>
 
       ${pelamar ? `
-        <div class="drawer-pelamar-box">
-          <div class="drawer-pelamar-top">
-            <span class="drawer-pelamar-title">Statistik Pelamar Instansi (CPNS 2026)</span>
-            <span class="drawer-pelamar-src">${escapeHtml(pelamar.source)} · ${escapeHtml(pelamar.asOfLabel)}</span>
+        <details class="drawer-section drawer-fold">
+          <summary>
+            <span>Statistik Pelamar Instansi (CPNS 2026)</span>
+            <span class="mono" style="font-size:11px;color:var(--ink-2);text-transform:none;">${fmtNum(pelamar.pelamar)} pelamar</span>
+          </summary>
+          <div class="drawer-pelamar-box" style="margin-top:8px;margin-bottom:0;">
+            <div class="drawer-pelamar-top">
+              <span class="drawer-pelamar-title">Statistik Pelamar Instansi</span>
+              <span class="drawer-pelamar-src">${escapeHtml(pelamar.source)} · ${escapeHtml(pelamar.asOfLabel)}</span>
+            </div>
+            <div class="drawer-pelamar-nums">
+              <span><strong>${fmtNum(pelamar.pelamar)}</strong> pelamar</span>
+              <span>·</span>
+              <span><strong>${fmtNum(pelamar.submit)}</strong> submit (${fmtPct(pelamar.submitPct)}%)</span>
+              ${pelamar.rasio != null ? `<span>·</span><span>Rata-rata <strong>${pelamar.rasio.toFixed(2).replace('.', ',')}</strong> pelamar/kursi</span>` : ''}
+            </div>
           </div>
-          <div class="drawer-pelamar-nums">
-            <span><strong>${fmtNum(pelamar.pelamar)}</strong> pelamar</span>
-            <span>·</span>
-            <span><strong>${fmtNum(pelamar.submit)}</strong> submit (${fmtPct(pelamar.submitPct)}%)</span>
-            ${pelamar.rasio != null ? `<span>·</span><span>Rata-rata <strong>${pelamar.rasio.toFixed(2).replace('.', ',')}</strong> pelamar/kursi</span>` : ''}
-          </div>
-        </div>
+        </details>
       ` : ''}
 
-      <div class="drawer-section">
-        <h3>
+      <details class="drawer-section drawer-fold">
+        <summary>
           <span>Syarat Akreditasi Perguruan Tinggi</span>
-          <span style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;text-transform:none;">
+          <span class="tag ${akreditasi.tagClass}" style="text-transform:none;">${escapeHtml(akreditasi.shortLabel || akreditasi.label)}</span>
+        </summary>
+        <div class="jobdesc-box" style="display:flex;flex-direction:column;gap:6px;margin-top:8px;">
+          <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
             <span class="tag ${akreditasi.verifiedBy === 'belum_terverifikasi' ? '' : 'tag-emerald'}" style="font-size:10.5px;">${escapeHtml(akrVerifyLbl)}</span>
             <span class="tag ${akreditasi.tagClass}">${escapeHtml(akreditasi.label)}</span>
-          </span>
-        </h3>
-        <div class="jobdesc-box" style="display:flex;flex-direction:column;gap:6px;">
+          </div>
           <div>${escapeHtml(akreditasi.catatan)}</div>
           ${akreditasi.rujukan ? `<div style="font-size:11.5px;color:var(--ink-3);">Rujukan resmi: <strong style="color:var(--ink-2);">${escapeHtml(akreditasi.rujukan)}</strong></div>` : ''}
         </div>
-      </div>
+      </details>
 
       ${r._reqBadges && r._reqBadges.length ? `
         <div class="drawer-section">
@@ -281,15 +287,13 @@ function renderDetailDrawer() {
         </div>
       ` : ''}
 
-      <div class="drawer-section">
-        <h3>
+      <details class="drawer-section drawer-fold">
+        <summary>
           <span>Metode Seleksi &amp; Rincian SKB</span>
-          <span style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;text-transform:none;">
-            ${metode.nomorPengumuman ? `<span class="tag mono" style="font-size:10.5px;">No. ${escapeHtml(metode.nomorPengumuman)}</span>` : ''}
-            <span class="tag ${metode.tagClass}">${escapeHtml(metode.label)}</span>
-          </span>
-        </h3>
-        <div class="jobdesc-box" style="display:flex;flex-direction:column;gap:8px;">
+          <span class="tag ${metode.tagClass}" style="text-transform:none;">${escapeHtml(metode.shortLabel || metode.label)}</span>
+        </summary>
+        <div class="jobdesc-box" style="display:flex;flex-direction:column;gap:8px;margin-top:8px;">
+          ${metode.nomorPengumuman ? `<div><span class="tag mono" style="font-size:10.5px;">No. ${escapeHtml(metode.nomorPengumuman)}</span></div>` : ''}
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;">
             <span style="flex:1;min-width:min(200px,100%);">${escapeHtml(metode.catatan)}</span>
             ${metode.sumber ? `<a href="${escapeHtml(metode.sumber)}" target="_blank" rel="noopener noreferrer" class="btn-outline" style="height:28px;font-size:12px;">Pengumuman Resmi ↗</a>` : ''}
@@ -304,13 +308,13 @@ function renderDetailDrawer() {
             </div>
           ` : ''}
         </div>
-      </div>
+      </details>
 
       ${jobdesc ? `
-        <div class="drawer-section">
-          <h3>Uraian Tugas</h3>
-          <div class="jobdesc-box">${escapeHtml(jobdesc)}</div>
-        </div>
+        <details class="drawer-section drawer-fold">
+          <summary><span>Uraian Tugas</span></summary>
+          <div class="jobdesc-box" style="margin-top:8px;">${escapeHtml(jobdesc)}</div>
+        </details>
       ` : ''}
 
       <div class="drawer-section">
@@ -326,61 +330,67 @@ function renderDetailDrawer() {
         ` : `<div class="jobdesc-box" style="color:var(--ink-3);">Tidak ada daftar jurusan spesifik pada data portal — cek pengumuman resmi instansi.</div>`}
       </div>
 
-      <div class="drawer-section">
-        <h3>
+      <details class="drawer-section drawer-fold">
+        <summary>
           <span>Checklist Berkas Persyaratan</span>
-          <span style="display:flex;align-items:center;gap:8px;text-transform:none;">
-            <button type="button" class="btn-outline" id="drw-open-docs" style="height:24px;padding:0 8px;font-size:11px;">Dompet Berkas (${store.globalDocs.size}/${DOC_CATEGORIES.length})</button>
-            <span class="mono" style="color:var(--emerald-text);">${checkedCount}/${reqs.length} siap</span>
-          </span>
-        </h3>
-        ${reqs.length ? `
-          <div class="req-list">
-            ${reqs.map(([reqIdx, wajib]) => {
-              const st = store.isReqChecked(r.id, reqIdx);
-              const text = stripHtmlTags(dict.persyaratan[reqIdx] || 'Persyaratan dokumen');
-              return `
-                <label class="req-item ${st.checked ? 'checked' : ''}">
-                  <input type="checkbox" data-req-idx="${reqIdx}" ${st.checked ? 'checked' : ''}>
-                  <div style="flex:1;">
-                    <div style="margin-bottom:3px;display:flex;gap:5px;flex-wrap:wrap;">
-                      <span class="tag ${wajib ? 'tag-rose' : 'tag-amber'}" style="font-size:10px;padding:1px 6px;">${wajib ? 'Wajib' : 'Kondisional / Opsional'}</span>
-                      ${st.viaGlobal ? `<span class="tag tag-emerald" style="font-size:10px;padding:1px 6px;">Dompet Berkas</span>` : ''}
-                    </div>
-                    <div class="req-text">${escapeHtml(text)}</div>
-                  </div>
-                </label>
-              `;
-            }).join('')}
+          <span class="mono" style="color:var(--emerald-text);text-transform:none;">${checkedCount}/${reqs.length} siap</span>
+        </summary>
+        <div style="margin-top:8px;">
+          <div style="display:flex;justify-content:flex-end;margin-bottom:8px;">
+            <button type="button" class="btn-outline" id="drw-open-docs" style="height:26px;padding:0 9px;font-size:11.5px;">Dompet Berkas (${store.globalDocs.size}/${DOC_CATEGORIES.length})</button>
           </div>
-        ` : `<div class="jobdesc-box" style="color:var(--ink-3);">Belum ada rincian berkas persyaratan di data ini.</div>`}
-      </div>
+          ${reqs.length ? `
+            <div class="req-list">
+              ${reqs.map(([reqIdx, wajib]) => {
+                const st = store.isReqChecked(r.id, reqIdx);
+                const text = stripHtmlTags(dict.persyaratan[reqIdx] || 'Persyaratan dokumen');
+                return `
+                  <label class="req-item ${st.checked ? 'checked' : ''}">
+                    <input type="checkbox" data-req-idx="${reqIdx}" ${st.checked ? 'checked' : ''}>
+                    <div style="flex:1;">
+                      <div style="margin-bottom:3px;display:flex;gap:5px;flex-wrap:wrap;">
+                        <span class="tag ${wajib ? 'tag-rose' : 'tag-amber'}" style="font-size:10px;padding:1px 6px;">${wajib ? 'Wajib' : 'Kondisional / Opsional'}</span>
+                        ${st.viaGlobal ? `<span class="tag tag-emerald" style="font-size:10px;padding:1px 6px;">Dompet Berkas</span>` : ''}
+                      </div>
+                      <div class="req-text">${escapeHtml(text)}</div>
+                    </div>
+                  </label>
+                `;
+              }).join('')}
+            </div>
+          ` : `<div class="jobdesc-box" style="color:var(--ink-3);">Belum ada rincian berkas persyaratan di data ini.</div>`}
+        </div>
+      </details>
 
       ${otherLocs.length ? `
-        <div class="drawer-section">
-          <h3>
+        <details class="drawer-section drawer-fold">
+          <summary>
             <span>Penempatan Lain Jabatan Ini (${otherLocs.length} lokasi lain)</span>
-            <button type="button" class="btn-ghost" id="drw-see-all-locs" style="color:var(--accent-text);font-size:11.5px;text-transform:none;padding:2px 6px;">Lihat semua (${groupRows.length}) →</button>
-          </h3>
-          <div class="jobdesc-box" style="display:flex;flex-direction:column;gap:6px;">
-            ${otherLocs.slice(0, 8).map(ol => `
-              <button type="button" class="jur-picker-item" style="padding:6px 8px;border-radius:6px;border:1px solid var(--border);" data-switch-row="${ol.id}">
-                <span style="text-align:left;">
-                  <strong style="display:block;font-size:12.5px;">${escapeHtml(dict.lokasi[ol.l] || '—')}</strong>
-                  <span style="font-size:11.5px;color:var(--ink-3);">${escapeHtml(ol._prov >= 0 ? PROVINCES[ol._prov] : 'Pusat / Nasional')}</span>
-                </span>
-                <span class="slot-pill" style="font-size:11.5px;">${fmtNum(ol.n)} kursi</span>
-              </button>
-            `).join('')}
-            ${otherLocs.length > 8 ? `<div style="font-size:12px;color:var(--ink-3);padding-top:2px;">+${otherLocs.length - 8} lokasi lainnya</div>` : ''}
+          </summary>
+          <div style="margin-top:8px;">
+            <div style="display:flex;justify-content:flex-end;margin-bottom:6px;">
+              <button type="button" class="btn-ghost" id="drw-see-all-locs" style="color:var(--accent-text);font-size:11.5px;padding:2px 6px;">Lihat semua (${groupRows.length}) →</button>
+            </div>
+            <div class="jobdesc-box" style="display:flex;flex-direction:column;gap:6px;">
+              ${otherLocs.slice(0, 8).map(ol => `
+                <button type="button" class="jur-picker-item" style="padding:6px 8px;border-radius:6px;border:1px solid var(--border);" data-switch-row="${ol.id}">
+                  <span style="text-align:left;">
+                    <strong style="display:block;font-size:12.5px;">${escapeHtml(dict.lokasi[ol.l] || '—')}</strong>
+                    <span style="font-size:11.5px;color:var(--ink-3);">${escapeHtml(ol._prov >= 0 ? PROVINCES[ol._prov] : 'Pusat / Nasional')}</span>
+                  </span>
+                  <span class="slot-pill" style="font-size:11.5px;">${fmtNum(ol.n)} kursi</span>
+                </button>
+              `).join('')}
+              ${otherLocs.length > 8 ? `<div style="font-size:12px;color:var(--ink-3);padding-top:2px;">+${otherLocs.length - 8} lokasi lainnya</div>` : ''}
+            </div>
           </div>
-        </div>
+        </details>
       ` : ''}
 
       ${relatedRek ? `
         <div class="drawer-section">
           <h3>
-            <span>Jadwal Terkait (${escapeHtml(relatedRek.pengadaan)})</span>
+            <span>Jadwal Terkait</span>
             <a href="#linimasa" id="drawer-go-tl" style="color:var(--accent-text);font-size:11.5px;text-transform:none;">Lihat semua (${relatedRek.tahapan.length}) →</a>
           </h3>
           <div class="jobdesc-box" style="display:flex;flex-direction:column;gap:9px;">
@@ -431,7 +441,7 @@ function renderDetailDrawer() {
   drawer.querySelector('#drawer-go-tl')?.addEventListener('click', (e) => {
     e.preventDefault();
     store.linimasa.instansi = relatedRek.instansi;
-    store.linimasa.pengadaan = relatedRek.pengadaan || '';
+    store.linimasa.pengadaan = '';
     closeDetailDrawer({ updateHash: false });
     window.location.hash = '#linimasa';
   });

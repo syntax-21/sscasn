@@ -1,7 +1,7 @@
 {
-  "name": "Radar Formasi CASN 2026",
-  "short_name": "CASN 2026",
-  "description": "Jelajahi, bandingkan, dan analisis formasi CASN 2026 lintas instansi berdasarkan jurusan, usia, jenjang, gaji, dan lokasi.",
+  "name": "Radar Formasi CPNS 2026",
+  "short_name": "CPNS 2026",
+  "description": "Jelajahi, bandingkan, dan analisis formasi CPNS 2026 lintas instansi berdasarkan jurusan, usia, jenjang, gaji, dan lokasi.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#f6f8fb",

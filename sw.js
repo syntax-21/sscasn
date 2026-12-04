@@ -1,4 +1,4 @@
-const CACHE_NAME = 'casnhub-v14';
+const CACHE_NAME = 'casnhub-v24';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -21,6 +21,7 @@ const DATA_ASSETS = [
   './data/metode-seleksi.js',
   './data/portal-instansi.js',
   './data/pelamar-bkn.js',
+  './data/instansi-resmi.js',
   './data/meta.json'
 ];
 
