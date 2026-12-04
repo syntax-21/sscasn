@@ -2,7 +2,7 @@
 // Run: npm test
 
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import vm from 'node:vm';
@@ -384,10 +384,12 @@ await test('mergeMetodeStubs menambah instansi baru tanpa menimpa kurasi manual 
   const relLogo = resolveLogoInfo('/assets/logo/casn_phtc_2026/logo_baru.webp?v=2');
   assert.equal(relLogo.fname, 'logo_baru.webp');
   assert.equal(relLogo.url, 'https://sscasn.januy.co.id/assets/logo/casn_phtc_2026/logo_baru.webp?v=2');
+  assert.deepEqual(relLogo.fallbackUrls, ['https://sscasn.bkn.go.id/assets/logo/casn_phtc_2026/logo_baru.webp?v=2']);
 
   const absLogo = resolveLogoInfo('https://cdn.example.com/img/kemenbaru.webp#x');
   assert.equal(absLogo.fname, 'kemenbaru.webp');
   assert.equal(absLogo.url, 'https://cdn.example.com/img/kemenbaru.webp#x');
+  assert.deepEqual(absLogo.fallbackUrls, []);
 });
 
 await test('analitik.js merender riwayat gagal & instansi baru tanpa undefined atau (0)', () => {
@@ -609,7 +611,7 @@ await test('direktori portal instansi memuat 25+ portal resmi & tautan PDF langs
     'kemenham.go.id', 'kemenimipas.go.id', 'rekrutmen.mahkamahagung.go.id', 'kejaksaan.go.id',
     'bps.go.id', 'bappenas.go.id', 'casn.pertanian.go.id', 'kkp.go.id', 'badanpangan.go.id',
     'rekrutmen.kemenkeu.go.id', 'bpk.go.id', 'kemendukbangga.go.id', 'kemenpppa.go.id',
-    'bssn.go.id', 'kemhan.go.id', 'e-casn.kemlu.go.id'
+    'bssn.go.id', 'kemhan.go.id', 'e-casn.kemlu.go.id', 'kemenpora.go.id'
   ];
   const hosts = new Set(dir.map(d => d.portalHost));
   for (const h of expectedHosts) {
@@ -673,8 +675,26 @@ await test('data pelamar BKN, kurasi SKB PDF 2026, filter baru, UI baru, & jadwa
 
   const kemenhutIdx = hub.store.dict.instansi.indexOf('Kementerian Kehutanan');
   const pelKemenhut = hub.getInstansiPelamar(kemenhutIdx);
-  assert.ok(pelKemenhut && pelKemenhut.pelamar === 54657 && pelKemenhut.rasio > 0);
+  assert.ok(pelKemenhut && pelKemenhut.pelamar === 97788 && pelKemenhut.submit === 36262 && pelKemenhut.rasio > 0);
+  const polriIdx = hub.store.dict.instansi.indexOf('Kepolisian Negara');
+  const pelPolri = hub.getInstansiPelamar(polriIdx);
+  assert.ok(pelPolri && pelPolri.pelamar === 8329 && pelPolri.submit === 1698 && pelPolri.rasio > 0);
+  assert.equal(pel.asOfLabel, '4 Des 2026, 11.00 WIB');
   assert.equal(hub.getInstansiPelamar('Kementerian Sosial'), null, 'Kemensos PPPK tidak termasuk infografis CPNS BKN');
+
+  // 1b. Validasi seluruh logo instansi aktif, direktori portal, & linimasa tersedia di assets/logo/
+  const allInstansiNames = new Set([
+    ...hub.store.dict.instansi,
+    ...hub.store.portalDirectory.map(d => d.name),
+    ...hub.store.tahapan.map(t => t.instansi)
+  ]);
+  for (const instName of allInstansiNames) {
+    const html = hub.renderInstansiLogo(instName, 34);
+    const m = html.match(/src="\.\/assets\/logo\/([^"]+)"/);
+    assert.ok(m && m[1], `Logo untuk instansi "${instName}" harus merujuk file lokal di assets/logo/`);
+    assert.notEqual(m[1], 'pancasila.webp', `Instansi "${instName}" harus memakai logo resmi instansi, bukan pancasila.webp`);
+    await access(resolve(rootDir, 'assets', 'logo', m[1]));
+  }
 
   // 2. Validasi kurasi SKB dari PDF 2026 (termasuk mixed Kemenkes & Kemendikdasmen)
   const kemenkesIdx = hub.store.dict.instansi.indexOf('Kementerian Kesehatan');
@@ -694,6 +714,14 @@ await test('data pelamar BKN, kurasi SKB PDF 2026, filter baru, UI baru, & jadwa
   assert.equal(bpkpSt.metode.mode, 'non_cat');
   assert.ok(bpkpSt.metode.nomorPengumuman.includes('PENG-2'), 'Nomor pengumuman resmi BPKP harus terisi');
   assert.ok(bpkpSt.metode.skbItems.length >= 3, 'Rincian bobot SKB BPKP harus terisi');
+
+  const polriSt = hub.getInstansiStats(polriIdx);
+  assert.equal(polriSt.metode.mode, 'non_cat');
+  assert.ok(polriSt.metode.nomorPengumuman.includes('Peng/33/XI/KEP./2026'));
+  const kemenkopIdx = hub.store.dict.instansi.indexOf('Kementerian Koperasi');
+  assert.equal(hub.getInstansiStats(kemenkopIdx).metode.mode, 'full_cat');
+  const bkkbnIdx = hub.store.dict.instansi.indexOf('Kementerian Kependudukan Dan Pembangunan Keluarga/Badan Kependudukan Dan Keluarga Berencana Nasional');
+  assert.equal(hub.getInstansiStats(bkkbnIdx).metode.mode, 'full_cat');
 
   // 3. Validasi filter instCat, onlyDisabilitas, includePusat, & URL hash round-trip
   hub.store.filters = { ...hub.defaultFilters(), instCat: 'lembaga' };
@@ -740,7 +768,7 @@ await test('data pelamar BKN, kurasi SKB PDF 2026, filter baru, UI baru, & jadwa
 
   hub.renderAnalitik();
   const anHtml = document.getElementById('an-body').innerHTML;
-  assert.ok(anHtml.includes('Pelamar, Submit &amp; Rasio Persaingan CPNS 2026') && anHtml.includes('297.061'));
+  assert.ok(anHtml.includes('Pelamar, Submit &amp; Rasio Persaingan CPNS 2026') && anHtml.includes('570.546') && anHtml.includes('191.426'));
 
   // 6. Validasi workflow GitHub Actions (cron valid & nama workflow cocok dengan deploy.yml)
   const syncYml = await readFile(resolve(rootDir, '.github/workflows/sync-data.yml'), 'utf8');

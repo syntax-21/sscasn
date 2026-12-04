@@ -40,12 +40,15 @@ const INSTANSI_SHORT = {
   'Kementerian Sosial': 'KMS',
   'Badan Gizi Nasional': 'BGN',
   'Badan Intelijen Negara': 'BIN',
+  'Badan Meteorologi, Klimatologi dan Geofisika': 'BMKG',
+  'Badan Pangan Nasional': 'BAPANAS',
   'Badan Pemeriksa Keuangan': 'BPK',
   'Badan Pengawasan Keuangan dan Pembangunan': 'BPKP',
   'Badan Pusat Statistik': 'BPS',
   'Badan Siber dan Sandi Negara': 'BSSN',
   'Kejaksaan Republik Indonesia': 'KJG',
   'Kementerian Agama': 'KMA',
+  'Kementerian Dalam Negeri': 'KMDG',
   'Kementerian Hak Asasi Manusia': 'KHAM',
   'Kementerian Hukum': 'KMH',
   'Kementerian Imigrasi dan Pemasyarakatan': 'KIP',
@@ -56,10 +59,29 @@ const INSTANSI_SHORT = {
   'Kementerian Keuangan': 'KMK',
   'Kementerian Koperasi': 'KOP',
   'Kementerian Luar Negeri': 'KML',
+  'Kementerian Pemberdayaan Perempuan dan Perlindungan Anak': 'KPPPA',
+  'Kementerian Pemuda dan Olahraga': 'KMP',
   'Kementerian Pendidikan Dasar dan Menengah': 'KMDM',
+  'Kementerian Pendidikan Tinggi, Sains, dan Teknologi': 'KMDT',
+  'Kementerian Perencanaan Pembangunan Nasional/Bappenas': 'BPPN',
+  'Kementerian Perhubungan': 'KMHB',
+  'Kementerian Pertahanan': 'KEMHAN',
   'Kementerian Pertanian': 'KMT',
   'Kepolisian Negara': 'POL',
   'Mahkamah Agung RI': 'MA'
+};
+
+const INSTANSI_LOCAL_LOGO = {
+  'kementerian kependudukan dan pembangunan keluarga badan kependudukan dan keluarga berencana nasional': 'logo_kemendukbangga_bkkbn.png',
+  'kementerian pendidikan tinggi sains dan teknologi': 'logo_kementerian_pendidikan_tinggi_sains_dan_teknologi_kemdiktisaintek.webp',
+  'kementerian pemuda dan olahraga': 'logo_kementerian_pemuda_dan_olahraga_kemenpora.webp',
+  'kementerian perencanaan pembangunan nasional bappenas': 'logo_kementerian_ppn_bappenas.png',
+  'badan pangan nasional': 'logo_badan_pangan_nasional_bapanas.png',
+  'kementerian pemberdayaan perempuan dan perlindungan anak': 'logo_kementerian_pppa_kemenpppa.png',
+  'kementerian pertahanan': 'logo_kementerian_pertahanan_kemenhan.png',
+  'kementerian dalam negeri': 'logo_kementerian_dalam_negeri_kemendagri.png',
+  'kementerian perhubungan': 'logo_kementerian_perhubungan_kemenhub.png',
+  'badan meteorologi klimatologi dan geofisika': 'logo_bmkg.png'
 };
 
 function getInstansiCategory(name) {
@@ -94,14 +116,14 @@ function renderInstansiLogo(idxOrName, size = 34) {
 
   const badge = getInstansiBadge(idx >= 0 ? idx : name.length, name);
   const rawPath = idx >= 0 && dict?.instansiLogo ? dict.instansiLogo[idx] : null;
+  const dictFname = rawPath ? String(rawPath).split('?')[0].split('#')[0].split('/').pop() : '';
+  const localFname = INSTANSI_LOCAL_LOGO[normInstKey(name)] || '';
+  const fname = (dictFname && dictFname.toLowerCase() !== 'pancasila.webp') ? dictFname : (localFname || dictFname);
   const fontSize = Math.max(8, Math.round(size * 0.3));
   const radius = Math.max(6, Math.round(size * 0.26));
 
-  if (rawPath) {
-    const fname = String(rawPath).split('?')[0].split('#')[0].split('/').pop();
-    if (fname) {
-      return `<span class="inst-logo-tile" style="width:${size}px;height:${size}px;border-radius:${radius}px;"><img src="./assets/logo/${escapeHtml(fname)}" alt="${escapeHtml(name)}" loading="lazy" onerror="this.style.display='none';this.parentElement.classList.add('logo-fallback');this.nextElementSibling.hidden=false;"><span class="inst-mono" hidden style="width:100%;height:100%;font-size:${fontSize}px;border-radius:${radius}px;background:${badge.color}">${escapeHtml(badge.abbr)}</span></span>`;
-    }
+  if (fname) {
+    return `<span class="inst-logo-tile" style="width:${size}px;height:${size}px;border-radius:${radius}px;"><img src="./assets/logo/${escapeHtml(fname)}" alt="${escapeHtml(name)}" loading="lazy" onerror="this.style.display='none';this.parentElement.classList.add('logo-fallback');this.nextElementSibling.hidden=false;"><span class="inst-mono" hidden style="width:100%;height:100%;font-size:${fontSize}px;border-radius:${radius}px;background:${badge.color}">${escapeHtml(badge.abbr)}</span></span>`;
   }
 
   return `<span class="inst-mono" style="width:${size}px;height:${size}px;font-size:${fontSize}px;border-radius:${radius}px;background:${badge.color}">${escapeHtml(badge.abbr)}</span>`;

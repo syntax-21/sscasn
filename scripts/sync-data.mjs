@@ -12,6 +12,7 @@ const rootDir = resolve(__dirname, '..');
 const dataDir = resolve(rootDir, 'data');
 const logoDir = resolve(rootDir, 'assets', 'logo');
 const BASE = 'https://sscasn.januy.co.id';
+const BKN_BASE = 'https://sscasn.bkn.go.id';
 
 const FILES = [
   { url: `${BASE}/api/formasi`, out: 'formasi.js', globalName: '__CASN_FORMASI__', required: true },
@@ -63,10 +64,12 @@ export function resolveLogoInfo(rel) {
   const trimmed = rel.trim();
   if (!trimmed) return null;
   const isAbs = /^https?:\/\//i.test(trimmed);
-  const url = isAbs ? trimmed : `${BASE}${trimmed.startsWith('/') ? '' : '/'}${trimmed}`;
+  const relPath = trimmed.startsWith('/') ? trimmed : `/${trimmed}`;
+  const url = isAbs ? trimmed : `${BASE}${relPath}`;
+  const fallbackUrls = isAbs ? [] : [`${BKN_BASE}${relPath}`];
   const cleanPath = (isAbs ? new URL(url).pathname : trimmed).split('?')[0].split('#')[0];
   const fname = basename(cleanPath);
-  return fname ? { url, fname } : null;
+  return fname ? { url, fallbackUrls, fname } : null;
 }
 
 async function exists(p) {
@@ -243,17 +246,25 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
         skipped++;
         continue;
       }
-      const res = await fetchWithRetry(info.url, 2).catch(() => null);
-      if (res && res.ok) {
-        const buf = Buffer.from(await res.arrayBuffer());
-        if (buf.length > 200) {
-          await writeFile(dst, buf);
-          downloaded++;
-          continue;
+      const candidates = [info.url, ...(info.fallbackUrls || [])];
+      let saved = false;
+      for (const candidateUrl of candidates) {
+        const res = await fetchWithRetry(candidateUrl, 2).catch(() => null);
+        const ct = (res?.headers?.get('content-type') || '').toLowerCase();
+        if (res && res.ok && (!ct || ct.startsWith('image/') || ct.includes('octet-stream'))) {
+          const buf = Buffer.from(await res.arrayBuffer());
+          if (buf.length > 200) {
+            await writeFile(dst, buf);
+            downloaded++;
+            saved = true;
+            break;
+          }
         }
       }
-      failed++;
-      console.warn(`Gagal mengunduh logo: ${info.url}`);
+      if (!saved) {
+        failed++;
+        console.warn(`Gagal mengunduh logo: ${info.url}`);
+      }
     }
     console.log(`Logos: ${downloaded} diunduh, ${skipped} sudah ada, ${failed} gagal`);
   }

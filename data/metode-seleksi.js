@@ -2,7 +2,7 @@
 // Hanya memuat data yang diverifikasi langsung dari dokumen pengumuman resmi TA 2026 (tanpa asumsi/tebakan).
 // Entri instansi baru ditambahkan otomatis tanpa menimpa kurasi manual yang sudah ada.
 window.__CASN_METODE__ = {
-  "updatedAt": "2026-12-02T09:16:00.000Z",
+  "updatedAt": "2026-12-04T08:00:00.000Z",
   "instansi": {
     "Badan Gizi Nasional": {
       "mode": "full_cat",
@@ -18,9 +18,19 @@ window.__CASN_METODE__ = {
       ]
     },
     "Badan Intelijen Negara": {
-      "mode": "unknown",
-      "catatan": "Cek pengumuman resmi CPNS BIN TA 2026 di laman bin.go.id untuk ketentuan SKB & persyaratan khusus.",
-      "sumber": "https://www.bin.go.id/"
+      "mode": "non_cat",
+      "nomorPengumuman": "PENG-01/PANSEL CPNS/XI/2026",
+      "catatan": "SKB dilaksanakan terpusat di Jakarta meliputi CAT BKN serta SKB Tambahan Non-CAT (Psikologi, Kesehatan Fisik/Medis & Kesegaran Jasmani, Wawancara/Mental Ideologi, dan Pantukhir).",
+      "sumber": "https://www.bin.go.id/",
+      "skbItems": [
+        { "nama": "SKB Substansi Jabatan (CAT BKN)", "bobot": "Utama", "menggugurkan": false },
+        { "nama": "Tes Psikologi", "bobot": "Non-CAT", "menggugurkan": false, "catatan": "Kecerdasan, sikap kerja, kehidupan perasaan, penyesuaian sosial" },
+        { "nama": "Kesehatan Fisik/Medis & Kesegaran Jasmani", "bobot": "Non-CAT", "menggugurkan": true },
+        { "nama": "Wawancara / Mental Ideologi & Pantukhir", "bobot": "Non-CAT", "menggugurkan": true }
+      ],
+      "syaratKhusus": [
+        "Pelaksanaan tahapan SKB terpusat di Jakarta sesuai pengumuman PENG-01/PANSEL CPNS/XI/2026"
+      ]
     },
     "Badan Pemeriksa Keuangan": {
       "mode": "non_cat",
@@ -99,9 +109,17 @@ window.__CASN_METODE__ = {
       ]
     },
     "Kementerian Agama": {
-      "mode": "unknown",
-      "catatan": "Dokumen PDF pengumuman resmi tersedia di Google Drive Kemenag — buka PDF resmi untuk rincian SKB & syarat per satuan kerja.",
-      "sumber": "https://drive.google.com/file/d/1QxBI3ywEs-kfpMLix_LevD1qF0BPiDvz/view?usp=drive_link"
+      "mode": "non_cat",
+      "catatan": "SKB terdiri dari CAT BKN (50%), Praktik dan Sikap Kerja Berwawasan Moderasi Beragama (40%), serta Wawancara Moderasi Beragama (10%). Integrasi akhir SKD 40% + SKB 60%.",
+      "sumber": "https://drive.google.com/file/d/1QxBI3ywEs-kfpMLix_LevD1qF0BPiDvz/view?usp=drive_link",
+      "skbItems": [
+        { "nama": "SKB CAT BKN", "bobot": "50%", "menggugurkan": false },
+        { "nama": "Praktik & Sikap Kerja Berwawasan Moderasi Beragama", "bobot": "40%", "menggugurkan": false },
+        { "nama": "Wawancara Moderasi Beragama", "bobot": "10%", "menggugurkan": false }
+      ],
+      "syaratKhusus": [
+        "Cek lampiran PDF resmi Kemenag untuk syarat satuan kerja & kualifikasi keagamaan/bahasa asing"
+      ]
     },
     "Kementerian Hak Asasi Manusia": {
       "mode": "non_cat",
@@ -132,24 +150,80 @@ window.__CASN_METODE__ = {
       ]
     },
     "Kementerian Imigrasi dan Pemasyarakatan": {
-      "mode": "unknown",
-      "catatan": "Cek pengumuman resmi CPNS 2026 pada laman kemenimipas.go.id untuk kepastian tahapan SKB dan syarat fisik/kesamaptaan.",
-      "sumber": "https://kemenimipas.go.id/"
+      "mode": "non_cat",
+      "nomorPengumuman": "SDM/SA.02.01/19/2026",
+      "catatan": "SKB berbeda per kelompok jabatan: Pengaman Pemasyarakatan & Pemeriksa Keimigrasian Pemula SLTA (CAT 50% + Kesamaptaan 30% menggugurkan + Kesehatan 10% menggugurkan + Wawancara 10%); Umum/Teknis/Nakes/Pelaksana SLTA lain (CAT 70% + Kesehatan 20% menggugurkan + Wawancara 10%); JF Khusus (CAT 50% + Praktik Kerja 30% + Kesehatan 15% menggugurkan + Wawancara 5%).",
+      "sumber": "https://seleksicasn.kemenimipas.go.id/pengumuman/seleksi-pengadaan-calon-pegawai-negeri-sipil-kementerian-imigrasi-dan-pemasyarakatan-tahun-anggaran-2026",
+      "skbGroups": [
+        {
+          "label": "Pengaman Pemasyarakatan Pemula & Pemeriksa Keimigrasian Pemula (SLTA)",
+          "items": [
+            { "nama": "SKB CAT BKN", "bobot": "50%", "menggugurkan": false },
+            { "nama": "Tes Kesamaptaan", "bobot": "30%", "menggugurkan": true },
+            { "nama": "Tes Kesehatan (Pengamatan Fisik)", "bobot": "10%", "menggugurkan": true },
+            { "nama": "Wawancara", "bobot": "10%", "menggugurkan": false }
+          ]
+        },
+        {
+          "label": "Jabatan Umum / Tenaga Teknis / Kesehatan / Pelaksana SLTA Lainnya",
+          "items": [
+            { "nama": "SKB CAT BKN", "bobot": "70%", "menggugurkan": false },
+            { "nama": "Tes Kesehatan", "bobot": "20%", "menggugurkan": true },
+            { "nama": "Wawancara", "bobot": "10%", "menggugurkan": false }
+          ]
+        },
+        {
+          "label": "Jabatan Fungsional Khusus (Pranata Komputer / Widyaiswara)",
+          "items": [
+            { "nama": "SKB CAT BKN", "bobot": "50%", "menggugurkan": false },
+            { "nama": "Praktik Kerja", "bobot": "30%", "menggugurkan": false },
+            { "nama": "Tes Kesehatan", "bobot": "15%", "menggugurkan": true },
+            { "nama": "Wawancara", "bobot": "5%", "menggugurkan": false }
+          ]
+        }
+      ],
+      "syaratKhusus": [
+        "Tes Kesehatan & Kesamaptaan bersifat menggugurkan bila tidak memenuhi ambang batas fisik/medis"
+      ]
     },
     "Kementerian Kehutanan": {
-      "mode": "unknown",
-      "catatan": "Cek pengumuman resmi CPNS 2026 di casn.kehutanan.go.id untuk ketentuan SKB & persyaratan jabatan lapangan (seperti Polhut/Manggala Agni).",
-      "sumber": "https://casn.kehutanan.go.id"
+      "mode": "non_cat",
+      "nomorPengumuman": "PG.2/MENHUT-SETJEN/ROSDM/PEG.02/11/2026",
+      "catatan": "SKB gabungan CAT BKN (50–60%) dan SKB Tambahan Non-CAT Kesamaptaan (30–40%) serta pemeriksaan kesehatan (MS/TMS) untuk jabatan lapangan seperti Polisi Kehutanan & Manggala Agni; tersedia afirmasi +10% sertifikat kompetensi bidang kehutanan/karhutla.",
+      "sumber": "https://casn.kehutanan.go.id/",
+      "skbItems": [
+        { "nama": "SKB Substansi Jabatan (CAT BKN)", "bobot": "50–60%", "menggugurkan": false },
+        { "nama": "Tes Kesamaptaan (Jabatan Lapangan)", "bobot": "30–40%", "menggugurkan": false },
+        { "nama": "Pemeriksaan Kesehatan Jasmani", "bobot": "MS / TMS", "menggugurkan": true },
+        { "nama": "Afirmasi Sertifikat Kompetensi Kehutanan/Karhutla", "bobot": "+10% SKB", "menggugurkan": false, "catatan": "Bagi jabatan tertentu (Polhut, Manggala Agni, PEH, Penyuluh, Perawat Satwa)" }
+      ],
+      "syaratKhusus": [
+        "Jabatan lapangan (Polisi Kehutanan / Manggala Agni) mewajibkan syarat fisik, kesehatan, & kesamaptaan sesuai lampiran"
+      ]
     },
     "Kementerian Kelautan dan Perikanan": {
-      "mode": "unknown",
-      "catatan": "Cek pengumuman resmi CPNS 2026 di sdmao.kkp.go.id untuk ketentuan SKB & syarat kompetensi pelayaran/perikanan.",
-      "sumber": "https://sdmao.kkp.go.id/"
+      "mode": "non_cat",
+      "nomorPengumuman": "B.1389/SJ/KP.310/XI/2026",
+      "catatan": "SKB terdiri dari CAT BKN (50%) dan SKB Tambahan Non-CAT (50%) mencakup Tes Potensi & Kepribadian Karakter, IQ, Situational Judgement Test (SJT), serta tes tambahan jabatan tertentu (seperti praktik/fisik awak kapal).",
+      "sumber": "https://sdmao.kkp.go.id/",
+      "skbItems": [
+        { "nama": "SKB CAT BKN", "bobot": "50%", "menggugurkan": false },
+        { "nama": "SKB Tambahan (Potensi/Kepribadian, IQ, SJT, dll.)", "bobot": "50%", "menggugurkan": false }
+      ],
+      "syaratKhusus": [
+        "Jabatan pelayaran/pengawas kapal tertentu mensyaratkan sertifikat BST / ANKAPIN / ATKAPIN sesuai lampiran"
+      ]
     },
     "Kementerian Kependudukan Dan Pembangunan Keluarga/Badan Kependudukan Dan Keluarga Berencana Nasional": {
-      "mode": "unknown",
-      "catatan": "Buka folder PDF resmi Kemendukbangga/BKKBN untuk melihat rincian tahapan SKB & berkas per formasi.",
-      "sumber": "https://drive.google.com/drive/folders/1h8uxuCdjRXsDqtqodFoHwDGUXQcRk3ui"
+      "mode": "full_cat",
+      "catatan": "SKB Full CAT BKN (100%) tanpa SKB Tambahan Non-CAT. Integrasi nilai akhir: SKD 40% + SKB 60%.",
+      "sumber": "https://drive.google.com/drive/folders/1h8uxuCdjRXsDqtqodFoHwDGUXQcRk3ui",
+      "skbItems": [
+        { "nama": "SKB CAT BKN", "bobot": "100%", "menggugurkan": false, "catatan": "Tanpa tes tambahan Non-CAT" }
+      ],
+      "syaratKhusus": [
+        "Buka folder PDF resmi Kemendukbangga/BKKBN untuk syarat administrasi & format surat pernyataan per formasi"
+      ]
     },
     "Kementerian Kesehatan": {
       "mode": "mixed",
@@ -195,14 +269,31 @@ window.__CASN_METODE__ = {
       ]
     },
     "Kementerian Koperasi": {
-      "mode": "unknown",
-      "catatan": "Cek pengumuman resmi CPNS 2026 di kop.go.id/pengumuman-cpns2026 untuk ketentuan SKB & afirmasi KDKMP.",
-      "sumber": "https://kop.go.id/pengumuman-cpns2026"
+      "mode": "full_cat",
+      "nomorPengumuman": "12/Pum/SM.KOP/2026",
+      "catatan": "SKB Full CAT BKN (100%) tanpa SKB Tambahan Non-CAT. Integrasi akhir SKD 40% + SKB 60%, dengan tambahan afirmasi +10% nilai maks. SKB bagi pelamar yang memenuhi syarat khusus TPK/KDKMP.",
+      "sumber": "https://pengumuman-cpns2026.kop.go.id/",
+      "skbItems": [
+        { "nama": "SKB CAT BKN", "bobot": "100%", "menggugurkan": false, "catatan": "Tanpa tes tambahan Non-CAT" },
+        { "nama": "Afirmasi TPK ≥120 (KDKMP / Kampung Nelayan)", "bobot": "+10% SKB", "menggugurkan": false }
+      ],
+      "syaratKhusus": [
+        "Cek pengumuman No. 12/Pum/SM.KOP/2026 di pengumuman-cpns2026.kop.go.id untuk ketentuan afirmasi KDKMP"
+      ]
     },
     "Kementerian Luar Negeri": {
-      "mode": "unknown",
-      "catatan": "Buka PDF resmi PENGUMUMAN CPNS KEMLU TA 2026 di e-casn.kemlu.go.id untuk rincian SKB substansi, bahasa asing, dan wawancara.",
-      "sumber": "https://e-casn.kemlu.go.id/assets/lib/2026/00006-PENGUMUMAN%20PEMBUKAAN%20SELEKSI%20PENGADAAN%20CPNS%20KEMLU%20TA%202026-signed.pdf"
+      "mode": "non_cat",
+      "nomorPengumuman": "PENGUMUMAN/00006/KP/11/2026/03",
+      "catatan": "SKB terdiri dari Substansi Jabatan CAT BKN (50%) dan SKB Tambahan Non-CAT meliputi Tes Kemampuan Bahasa Asing, Esai, Wawancara Substansi, serta Pemeriksaan Kesehatan Fisik & Psikis (sistem gugur).",
+      "sumber": "https://e-casn.kemlu.go.id/assets/lib/2026/00006-PENGUMUMAN%20PEMBUKAAN%20SELEKSI%20PENGADAAN%20CPNS%20KEMLU%20TA%202026-signed.pdf",
+      "skbItems": [
+        { "nama": "SKB Substansi Jabatan (CAT BKN)", "bobot": "50%", "menggugurkan": false },
+        { "nama": "Tes Bahasa Asing, Esai & Wawancara Substansi", "bobot": "50%", "menggugurkan": false },
+        { "nama": "Pemeriksaan Kesehatan Fisik & Psikis", "bobot": "Sistem Gugur", "menggugurkan": true }
+      ],
+      "syaratKhusus": [
+        "Wajib sertifikat bahasa asing (TOEFL/IELTS atau bahasa resmi PBB sesuai formasi) yang masih berlaku"
+      ]
     },
     "Kementerian Pendidikan Dasar dan Menengah": {
       "mode": "mixed",
@@ -224,6 +315,31 @@ window.__CASN_METODE__ = {
       "syaratKhusus": [
         "Pelamar JF Guru SNT: IPK minimal 3,25 (skala 4,00) dan memiliki Sertifikat Pendidik (PPG)",
         "Cek pengumuman lengkap formasi teknis non-guru di casn.kemendikdasmen.go.id"
+      ]
+    },
+    "Kementerian Pendidikan Tinggi, Sains, dan Teknologi": {
+      "mode": "non_cat",
+      "nomorPengumuman": "4471/DST/A3/KP.01.00/2026",
+      "catatan": "Membuka 10.456 formasi (Dosen, Tendik, Guru & Tendik SMA Unggul Garuda). SKB mencakup CAT BKN serta SKB Tambahan Non-CAT (Dosen: Wawancara & Microteaching; SMA Unggul Garuda: Psikotes, Microteaching, & Wawancara).",
+      "sumber": "https://osdm.kemdiktisaintek.go.id/pengadaan",
+      "skbGroups": [
+        {
+          "label": "Jabatan Fungsional Dosen",
+          "items": [
+            { "nama": "SKB CAT (Etika/Tri Dharma, Literasi Inggris, Penalaran, Psikologi)", "bobot": "Utama", "menggugurkan": false },
+            { "nama": "Wawancara & Praktik Mengajar (Microteaching)", "bobot": "Non-CAT", "menggugurkan": false }
+          ]
+        },
+        {
+          "label": "Guru & Tendik SMA Unggul Garuda Baru",
+          "items": [
+            { "nama": "SKB CAT BKN", "bobot": "Utama", "menggugurkan": false },
+            { "nama": "Psikotes, Microteaching & Wawancara", "bobot": "Non-CAT", "menggugurkan": false }
+          ]
+        }
+      ],
+      "syaratKhusus": [
+        "Cek lampiran Pengumuman No. 4471/DST/A3/KP.01.00/2026 di osdm.kemdiktisaintek.go.id/pengadaan"
       ]
     },
     "Kementerian Pertanian": {
@@ -255,9 +371,19 @@ window.__CASN_METODE__ = {
       ]
     },
     "Kepolisian Negara": {
-      "mode": "unknown",
-      "catatan": "Buka folder PDF resmi pengadaan CPNS Polri TA 2026 untuk rincian SKB dan persyaratan khusus tiap satuan kerja.",
-      "sumber": "https://drive.google.com/drive/folders/1yAzAmppXB4_e5RJSfW8aWE8ih-iSUCFO?usp=sharing"
+      "mode": "non_cat",
+      "nomorPengumuman": "Peng/33/XI/KEP./2026",
+      "catatan": "SKB terdiri dari CAT BKN (70%) dan Tes Psikologi Polri (30%), ditambah Pemeriksaan Kesehatan (Rikkes) dan Penelusuran Mental Kepribadian (PMK, nilai min. 60) yang bersifat menggugurkan.",
+      "sumber": "https://drive.google.com/drive/folders/1yAzAmppXB4_e5RJSfW8aWE8ih-iSUCFO?usp=sharing",
+      "skbItems": [
+        { "nama": "SKB CAT BKN", "bobot": "70%", "menggugurkan": false },
+        { "nama": "Tes Psikologi Polri", "bobot": "30%", "menggugurkan": false },
+        { "nama": "Pemeriksaan Kesehatan (Rikkes)", "bobot": "Sistem Gugur", "menggugurkan": true },
+        { "nama": "Penelusuran Mental Kepribadian (PMK)", "bobot": "Min. 60 (Gugur)", "menggugurkan": true }
+      ],
+      "syaratKhusus": [
+        "Buka folder PDF resmi pengadaan CPNS Polri TA 2026 untuk rincian syarat tiap satuan kerja"
+      ]
     },
     "Mahkamah Agung RI": {
       "mode": "non_cat",

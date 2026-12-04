@@ -1,7 +1,7 @@
 // data/portal-instansi.js — Direktori Portal Resmi & Tautan PDF Pengumuman Instansi CASN 2026
 // Diperbarui otomatis oleh scripts/sync-pdfs.mjs tanpa menimpa portal resmi yang sudah dikurasi.
 window.__CASN_PORTALS__ = {
-  "updatedAt": "2026-12-03T12:21:46.457Z",
+  "updatedAt": "2026-12-04T07:55:27.196Z",
   "instansi": [
     {
       "short": "Kemenhut",
@@ -119,21 +119,21 @@ window.__CASN_PORTALS__ = {
       "pdfUrl": "https://www.bpkp.go.id/id/pengumuman/X69D/pengumuman-seleksi-cpns-bpkp-ta-2026",
       "pdfs": [
         {
-          "title": "Pengumuman Pengadaan PNS BPKP TA 2026",
-          "url": "https://www.bpkp.go.id/assets//pengumuman/file/1/20261127161700%20Pengumuman%20Pengadaan%20PNS%20BPKP%20TA%202026_signed.pdf",
-          "downloadUrl": "https://www.bpkp.go.id/assets//pengumuman/file/1/20261127161700%20Pengumuman%20Pengadaan%20PNS%20BPKP%20TA%202026_signed.pdf",
+          "title": "Lampiran III Poin-Poin Surat Pernyataan Jumat, 27 November 2026",
+          "url": "https://www.bpkp.go.id/assets//pengumuman/file/1/20261127161803%20Lampiran%20III%20Poin-Poin%20Surat%20Pernyataan.pdf",
+          "downloadUrl": "https://www.bpkp.go.id/assets//pengumuman/file/1/20261127161803%20Lampiran%20III%20Poin-Poin%20Surat%20Pernyataan.pdf",
           "kind": "pdf"
         },
         {
-          "title": "Lampiran II Alokasi Unit Kerja Formasi BPKP TA 2026",
+          "title": "Lampiran II Alokasi Unit Kerja Formasi Jumat, 27 November 2026",
           "url": "https://www.bpkp.go.id/assets//pengumuman/file/1/20261127161802%20Lampiran%20II%20Alokasi%20Unit%20Kerja%20Formasi.pdf",
           "downloadUrl": "https://www.bpkp.go.id/assets//pengumuman/file/1/20261127161802%20Lampiran%20II%20Alokasi%20Unit%20Kerja%20Formasi.pdf",
           "kind": "pdf"
         },
         {
-          "title": "Lampiran III Poin-Poin Surat Pernyataan BPKP TA 2026",
-          "url": "https://www.bpkp.go.id/assets//pengumuman/file/1/20261127161803%20Lampiran%20III%20Poin-Poin%20Surat%20Pernyataan.pdf",
-          "downloadUrl": "https://www.bpkp.go.id/assets//pengumuman/file/1/20261127161803%20Lampiran%20III%20Poin-Poin%20Surat%20Pernyataan.pdf",
+          "title": "Pengumuman Pengadaan PNS BPKP TA 2026 Jumat, 27 November 2026",
+          "url": "https://www.bpkp.go.id/assets//pengumuman/file/1/20261127161700%20Pengumuman%20Pengadaan%20PNS%20BPKP%20TA%202026_signed.pdf",
+          "downloadUrl": "https://www.bpkp.go.id/assets//pengumuman/file/1/20261127161700%20Pengumuman%20Pengadaan%20PNS%20BPKP%20TA%202026_signed.pdf",
           "kind": "pdf"
         }
       ]
@@ -171,7 +171,7 @@ window.__CASN_PORTALS__ = {
         "Koperasi"
       ],
       "portal": "https://kop.go.id/",
-      "casnUrl": "",
+      "casnUrl": "https://pengumuman-cpns2026.kop.go.id/",
       "pdfUrl": "https://kop.go.id/pengumuman-cpns2026",
       "pdfs": []
     },
@@ -192,7 +192,7 @@ window.__CASN_PORTALS__ = {
           "kind": "pdf"
         },
         {
-          "title": "Pengumuman CASN 2026 — Kemenkum",
+          "title": "Pengumuman Perbaikan Hasil SKD POLTEKPIN TA 2026",
           "url": "https://sekdin.kemenkum.go.id/files/File%20Sekdin/SKD/Pengumuman%20Perbaikan%20Hasil%20SKD%20Seleksi%20Penerimaan%20Mahasiswa%20Sekdin%20POLTEKPIN%20Kementerian%20Hukum%20T.A.%202026_lengkap.pdf",
           "downloadUrl": "https://sekdin.kemenkum.go.id/files/File%20Sekdin/SKD/Pengumuman%20Perbaikan%20Hasil%20SKD%20Seleksi%20Penerimaan%20Mahasiswa%20Sekdin%20POLTEKPIN%20Kementerian%20Hukum%20T.A.%202026_lengkap.pdf",
           "kind": "pdf"
@@ -244,8 +244,8 @@ window.__CASN_PORTALS__ = {
         "Imigrasi dan Pemasyarakatan"
       ],
       "portal": "https://kemenimipas.go.id/",
-      "casnUrl": "",
-      "pdfUrl": "",
+      "casnUrl": "https://seleksicasn.kemenimipas.go.id/",
+      "pdfUrl": "https://seleksicasn.kemenimipas.go.id/pengumuman/seleksi-pengadaan-calon-pegawai-negeri-sipil-kementerian-imigrasi-dan-pemasyarakatan-tahun-anggaran-2026",
       "pdfs": []
     },
     {
@@ -299,33 +299,33 @@ window.__CASN_PORTALS__ = {
       "pdfUrl": "",
       "pdfs": [
         {
+          "title": "Pengumuman Lowongan CPNS BPS Tahun 2026",
+          "url": "https://casn.bps.go.id/assets/docs/2026/20261129-Pengumuman-Lowongan-CPNS-BPS-Tahun-2026.pdf",
+          "downloadUrl": "https://casn.bps.go.id/assets/docs/2026/20261129-Pengumuman-Lowongan-CPNS-BPS-Tahun-2026.pdf",
+          "kind": "pdf"
+        },
+        {
+          "title": "Lampiran Rincian Alokasi Kebutuhan CPNS BPS TA 2026",
+          "url": "https://casn.bps.go.id/assets/docs/2026/Lampiran-Rincian-Alokasi-Kebutuhan-CPNS-BPS-TA-2026.pdf",
+          "downloadUrl": "https://casn.bps.go.id/assets/docs/2026/Lampiran-Rincian-Alokasi-Kebutuhan-CPNS-BPS-TA-2026.pdf",
+          "kind": "pdf"
+        },
+        {
+          "title": "Jadwal Seleksi Pengadaan CPNS Tahun Anggaran 2026",
+          "url": "https://casn.bps.go.id/assets/docs/2026/S-Instansi-Jadwal-Seleksi-CPNS-Tahun-2026.pdf",
+          "downloadUrl": "https://casn.bps.go.id/assets/docs/2026/S-Instansi-Jadwal-Seleksi-CPNS-Tahun-2026.pdf",
+          "kind": "pdf"
+        },
+        {
+          "title": "Lampiran 1 - Daftar Peserta Alokasi Pemerintah Dengan Perjanjian Kerja (PPPK) Paruh Waktu BPS",
+          "url": "https://casn.bps.go.id/assets/docs/pppk-pw/Lampiran_1_Daftar_Peserta_Alokasi_PPPK_Paruh_Waktu_BPS.pdf",
+          "downloadUrl": "https://casn.bps.go.id/assets/docs/pppk-pw/Lampiran_1_Daftar_Peserta_Alokasi_PPPK_Paruh_Waktu_BPS.pdf",
+          "kind": "pdf"
+        },
+        {
           "title": "Pengumuman dan Lampiran",
           "url": "https://drive.google.com/file/d/1ussV2eNLPJk-Y_0uhpkfMuz7PDK3j82u/view",
           "downloadUrl": "https://drive.google.com/uc?export=download&id=1ussV2eNLPJk-Y_0uhpkfMuz7PDK3j82u",
-          "kind": "pdf"
-        },
-        {
-          "title": "Lampiran Jadwal SKD Peserta",
-          "url": "https://drive.google.com/file/d/1rRAzV4zj2b7dIc4wg1FUhPuOgaFB73Q4/view",
-          "downloadUrl": "https://drive.google.com/uc?export=download&id=1rRAzV4zj2b7dIc4wg1FUhPuOgaFB73Q4",
-          "kind": "pdf"
-        },
-        {
-          "title": "Dokumen PDF Pengumuman",
-          "url": "https://drive.google.com/file/d/1Isu5mqosmk5iAGQ3Thc8FB9ItiCRXGwl/view",
-          "downloadUrl": "https://drive.google.com/uc?export=download&id=1Isu5mqosmk5iAGQ3Thc8FB9ItiCRXGwl",
-          "kind": "pdf"
-        },
-        {
-          "title": "Dokumen PDF Pengumuman",
-          "url": "https://drive.google.com/file/d/1iZayJtTnSohxZviNXcZjJbqShb70eE2i/view",
-          "downloadUrl": "https://drive.google.com/uc?export=download&id=1iZayJtTnSohxZviNXcZjJbqShb70eE2i",
-          "kind": "pdf"
-        },
-        {
-          "title": "Dokumen PDF Pengumuman",
-          "url": "https://drive.google.com/file/d/1yvFe78QQYaSaqexqRIPnG6nAaGnabSXw/view",
-          "downloadUrl": "https://drive.google.com/uc?export=download&id=1yvFe78QQYaSaqexqRIPnG6nAaGnabSXw",
           "kind": "pdf"
         }
       ]
@@ -380,13 +380,13 @@ window.__CASN_PORTALS__ = {
       "pdfUrl": "",
       "pdfs": [
         {
-          "title": "Dokumen PDF Pengumuman",
+          "title": "Pengumuman Pengadaan CPNS KKP TA 2026",
           "url": "https://drive.google.com/file/d/1q5IO05N312iYzGY1FsOzJNl83VHr5_ZP/view",
           "downloadUrl": "https://drive.google.com/uc?export=download&id=1q5IO05N312iYzGY1FsOzJNl83VHr5_ZP",
           "kind": "pdf"
         },
         {
-          "title": "Dokumen PDF Pengumuman",
+          "title": "Lampiran Pengumuman CPNS KKP TA 2026",
           "url": "https://drive.google.com/file/d/1HXAIe-s-_MhaMAWimy112SPba4qADNd1/view",
           "downloadUrl": "https://drive.google.com/uc?export=download&id=1HXAIe-s-_MhaMAWimy112SPba4qADNd1",
           "kind": "pdf"
@@ -447,6 +447,12 @@ window.__CASN_PORTALS__ = {
       "casnUrl": "https://rekrutmen-asn.bpk.go.id/",
       "pdfUrl": "",
       "pdfs": [
+        {
+          "title": "Pengumuman Kualifikasi Pendidikan CPNS BPK TA 2026 (2-S.Peng)",
+          "url": "https://rekrutmen-asn.bpk.go.id/wp-content/uploads/2026/12/2-S.Peng-Pengumuman-Tentang-Kualifikasi-Pendidikan-pada-Pengadaan-CPNS-BPK-TA-2026-SIGNED.pdf",
+          "downloadUrl": "https://rekrutmen-asn.bpk.go.id/wp-content/uploads/2026/12/2-S.Peng-Pengumuman-Tentang-Kualifikasi-Pendidikan-pada-Pengadaan-CPNS-BPK-TA-2026-SIGNED.pdf",
+          "kind": "pdf"
+        },
         {
           "title": "Pengumuman Tentang Pengadaan Calon Pegawai Negeri Sipil Pada Pelaksana Badan Pemeriksa Keuangan TA 2026",
           "url": "https://rekrutmen-asn.bpk.go.id/wp-content/uploads/2026/11/1-S.Peng-Pengumuman-Tentang-Pengadaan-Calon-Pegawai-Negeri-Sipil-Pada-Pelaksana-Badan-Pemeriksa-Keuangan-TA-2026.pdf",
@@ -550,31 +556,31 @@ window.__CASN_PORTALS__ = {
       "pdfUrl": "https://s.kemensos.go.id/1dt6",
       "pdfs": [
         {
-          "title": "Pengumuman CASN 2026 — Kemensos",
+          "title": "Pengumuman Seleksi Kemensos / Sekolah Rakyat #1",
           "url": "https://drive.google.com/file/d/15EJ5MxAjvQF8tAFj8ID4EHCO8kaNBhR7/view",
           "downloadUrl": "https://drive.google.com/uc?export=download&id=15EJ5MxAjvQF8tAFj8ID4EHCO8kaNBhR7",
           "kind": "pdf"
         },
         {
-          "title": "Pengumuman CASN 2026 — Kemensos",
+          "title": "Pengumuman Seleksi Kemensos / Sekolah Rakyat #2",
           "url": "https://drive.google.com/file/d/1lyS4O7Vxk47hBcUAViV99sRrMu8MOIfE/view",
           "downloadUrl": "https://drive.google.com/uc?export=download&id=1lyS4O7Vxk47hBcUAViV99sRrMu8MOIfE",
           "kind": "pdf"
         },
         {
-          "title": "Pengumuman CASN 2026 — Kemensos",
+          "title": "Pengumuman Seleksi Kemensos / Sekolah Rakyat #3",
           "url": "https://drive.google.com/file/d/1QwWhlWmwq4xkc7GmTfdrFBSi2_phxAXN/view",
           "downloadUrl": "https://drive.google.com/uc?export=download&id=1QwWhlWmwq4xkc7GmTfdrFBSi2_phxAXN",
           "kind": "pdf"
         },
         {
-          "title": "Pengumuman CASN 2026 — Kemensos",
+          "title": "Pengumuman Seleksi Kemensos / Sekolah Rakyat #4",
           "url": "https://drive.google.com/file/d/1SSebGhHgrVdjCuVdAl-b9aev7k1Bhqeu/view",
           "downloadUrl": "https://drive.google.com/uc?export=download&id=1SSebGhHgrVdjCuVdAl-b9aev7k1Bhqeu",
           "kind": "pdf"
         },
         {
-          "title": "Pengumuman CASN 2026 — Kemensos",
+          "title": "Pengumuman Seleksi Kemensos / Sekolah Rakyat #5",
           "url": "https://drive.google.com/file/d/1eZTO9KOT17LHQPcM6iAkjts0r4zaPh-Y/view",
           "downloadUrl": "https://drive.google.com/uc?export=download&id=1eZTO9KOT17LHQPcM6iAkjts0r4zaPh-Y",
           "kind": "pdf"
@@ -611,12 +617,24 @@ window.__CASN_PORTALS__ = {
       "pdfUrl": "",
       "pdfs": [
         {
-          "title": "Dokumen PDF Pengumuman",
+          "title": "Format Surat Lamaran Seleksi PTB STIN / BIN 2026",
           "url": "https://ptb.stin.ac.id/api/download?path=%2Fuploads%2FSURAT_LAMARAN_CALON_PESERTA_SELEKSI_2026_9c70e1822d.pdf",
           "downloadUrl": "https://ptb.stin.ac.id/api/download?path=%2Fuploads%2FSURAT_LAMARAN_CALON_PESERTA_SELEKSI_2026_9c70e1822d.pdf",
           "kind": "pdf"
         }
       ]
+    },
+    {
+      "short": "Kemenpora",
+      "name": "Kementerian Pemuda dan Olahraga",
+      "aliases": [
+        "Kemenpora",
+        "Pemuda dan Olahraga"
+      ],
+      "portal": "https://kemenpora.go.id/",
+      "casnUrl": "https://www.kemenpora.go.id/pengumuman",
+      "pdfUrl": "",
+      "pdfs": []
     }
   ]
 };
