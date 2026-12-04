@@ -1,7 +1,7 @@
 // data/portal-instansi.js — Direktori Portal Resmi & Tautan PDF Pengumuman Instansi CASN 2026
 // Diperbarui otomatis oleh scripts/sync-pdfs.mjs tanpa menimpa portal resmi yang sudah dikurasi.
 window.__CASN_PORTALS__ = {
-  "updatedAt": "2026-12-04T07:55:27.196Z",
+  "updatedAt": "2026-12-04T09:30:29.259Z",
   "instansi": [
     {
       "short": "Kemenhut",
@@ -383,6 +383,12 @@ window.__CASN_PORTALS__ = {
           "title": "Lampiran Pengumuman CPNS KKP TA 2026",
           "url": "https://drive.google.com/file/d/1HXAIe-s-_MhaMAWimy112SPba4qADNd1/view",
           "downloadUrl": "https://drive.google.com/uc?export=download&id=1HXAIe-s-_MhaMAWimy112SPba4qADNd1",
+          "kind": "pdf"
+        },
+        {
+          "title": "Dokumen PDF Pengumuman",
+          "url": "https://drive.google.com/file/d/1q5IO05N312iYzGY1FsOzJNl83VHr5_ZP/view",
+          "downloadUrl": "https://drive.google.com/uc?export=download&id=1q5IO05N312iYzGY1FsOzJNl83VHr5_ZP",
           "kind": "pdf"
         }
       ]
