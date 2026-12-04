@@ -5,7 +5,7 @@
 // js/explorer.js — Formasi Explorer, Filter Engine, Card/Table views, and Profil Saya modal
 
   const {
-    store, PROVINCES, METODE_META, getRowMetode, getInstansiBadge, getInstansiStats,
+    store, PROVINCES, METODE_META, AKREDITASI_META, getRowMetode, getRowAkreditasi, getInstansiBadge, getInstansiStats,
     getInstansiPortal, renderInstansiLogo, escapeHtml, fmtNum,
     fmtSalaryRange, fmtRpShort, fmtDateTimeID, getFilteredRowsWithMeta, getGroupedRows,
     getEffectiveFilters, syncHashFromState, syncBodyScrollLock, showToast,
@@ -241,6 +241,19 @@ function renderSidebarMarkup(dict, f) {
     </div>
 
     <div class="filter-group">
+      <label class="filter-label" for="flt-akreditasi">Syarat Akreditasi PT <span style="font-weight:500;color:var(--ink-3);">(Valid 2026)</span></label>
+      <select id="flt-akreditasi" class="select-control">
+        <option value="all" ${f.akreditasi === 'all' ? 'selected' : ''}>Semua syarat akreditasi</option>
+        <option value="tanpa_akreditasi" ${f.akreditasi === 'tanpa_akreditasi' ? 'selected' : ''}>Tidak butuh akreditasi PT / SLTA (${fmtNum(store.akreditasiCounts?.tanpa_akreditasi || 0)})</option>
+        <option value="terakreditasi" ${f.akreditasi === 'terakreditasi' ? 'selected' : ''}>Hanya terakreditasi BAN-PT/LAM (${fmtNum(store.akreditasiCounts?.terakreditasi || 0)})</option>
+        <option value="bebas_peringkat" ${f.akreditasi === 'bebas_peringkat' ? 'selected' : ''}>Tanpa akreditasi PT + Terakreditasi BAN-PT (${fmtNum(store.akreditasiCounts?.bebas_peringkat || 0)})</option>
+        <option value="min_b" ${f.akreditasi === 'min_b' ? 'selected' : ''}>Wajib Min. B / Baik Sekali (${fmtNum(store.akreditasiCounts?.min_b || 0)})</option>
+        <option value="min_a" ${f.akreditasi === 'min_a' ? 'selected' : ''}>Wajib A / Unggul — Cum Laude (${fmtNum(store.akreditasiCounts?.min_a || 0)})</option>
+        <option value="unknown" ${f.akreditasi === 'unknown' ? 'selected' : ''}>Cek pengumuman resmi (${fmtNum(store.akreditasiCounts?.unknown || 0)})</option>
+      </select>
+    </div>
+
+    <div class="filter-group">
       <label class="filter-label">Syarat STR</label>
       <div class="pill-toggle-group" id="flt-str">
         <button type="button" class="pill-opt ${f.strMode === 'all' ? 'active' : ''}" data-str="all">Semua</button>
@@ -315,6 +328,7 @@ function syncShellControls(root, dict, f) {
   setVal('#flt-gp', f.gp);
   setVal('#flt-jenis', f.jenis);
   setVal('#flt-event', f.event);
+  setVal('#flt-akreditasi', f.akreditasi || 'all');
 
   const usiaEl = root.querySelector('#flt-usia');
   if (usiaEl && document.activeElement !== usiaEl) usiaEl.value = f.usia;
@@ -440,6 +454,7 @@ function countActiveSidebarFilters(f) {
   if (f.maxGaji !== '') n++;
   if (f.strMode !== 'all') n++;
   if (f.toeflMode !== 'all') n++;
+  if (f.akreditasi && f.akreditasi !== 'all') n++;
   if (f.onlyDisabilitas) n++;
   if (f.onlyWithSalary) n++;
   if (f.onlyLatestUpdate) n++;
@@ -588,6 +603,7 @@ function renderInstansiSummaryPanel(root, f) {
 
   const portal = st.portal;
   const met = st.metode;
+  const akr = st.akreditasi;
   const pel = st.pelamar;
   const primaryPdf = portal?.pdfs?.[0] || null;
   const extraPdfs = portal?.pdfs?.slice(1, 3) || [];
@@ -603,6 +619,7 @@ function renderInstansiSummaryPanel(root, f) {
               <span class="tag tag-blue">${st.category === 'kementerian' ? 'Kementerian' : 'Lembaga & Badan'}</span>
               ${st.pengadaanList.map(p => `<span class="tag ${p === 'CPNS' ? 'tag-blue' : 'tag-violet'}">${escapeHtml(p)}</span>`).join('')}
               <span class="tag ${met.tagClass}">${escapeHtml(met.label)}</span>
+              ${akr ? `<span class="tag ${akr.tagClass}" title="${escapeHtml(akr.catatan)}">${escapeHtml(akr.shortLabel)}</span>` : ''}
               ${met.nomorPengumuman ? `<span class="tag mono" title="Nomor Pengumuman Resmi 2026">No. ${escapeHtml(met.nomorPengumuman)}</span>` : ''}
             </div>
             <h2 class="inst-sum-title">${escapeHtml(st.name)}</h2>
@@ -676,6 +693,16 @@ function renderInstansiSummaryPanel(root, f) {
               <span>Syarat Penting &amp; Dokumen</span>
               ${st.disFormasi > 0 ? `<span class="tag tag-emerald" style="font-size:10.5px;">Disabilitas: ${fmtNum(st.disFormasi)} formasi (${fmtNum(st.disKebutuhan)} kursi)</span>` : ''}
             </div>
+            ${akr ? `
+              <div style="font-size:12px;color:var(--ink-2);margin-bottom:7px;padding:7px 9px;border-radius:8px;background:var(--surface-2);border:1px solid var(--border);">
+                <div style="display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:3px;">
+                  <strong>Syarat Akreditasi PT:</strong>
+                  <span class="tag ${akr.tagClass}" style="font-size:10.5px;">${escapeHtml(akr.label)}</span>
+                </div>
+                <div>${escapeHtml(akr.catatan)}</div>
+                ${akr.rujukan ? `<div style="font-size:11px;color:var(--ink-3);margin-top:2px;">Rujukan: ${escapeHtml(akr.rujukan)}</div>` : ''}
+              </div>
+            ` : ''}
             ${met.syaratKhusus?.length ? `
               <ul class="inst-syarat-list">
                 ${met.syaratKhusus.map(item => `<li>${escapeHtml(item)}</li>`).join('')}
@@ -884,6 +911,12 @@ function renderActiveChips(f, dict) {
   if (f.strMode === 'yes') chips.push({ key: 'strMode', label: 'Wajib STR' });
   if (f.toeflMode === 'no') chips.push({ key: 'toeflMode', label: 'Tanpa TOEFL/Bahasa' });
   if (f.toeflMode === 'yes') chips.push({ key: 'toeflMode', label: 'Wajib Bahasa' });
+  if (f.akreditasi && f.akreditasi !== 'all') {
+    const akrLbl = f.akreditasi === 'bebas_peringkat'
+      ? 'Tanpa Akreditasi PT + Terakreditasi BAN-PT'
+      : (AKREDITASI_META[f.akreditasi]?.label || f.akreditasi);
+    chips.push({ key: 'akreditasi', label: 'Akreditasi: ' + akrLbl });
+  }
   if (f.onlyLatestUpdate) chips.push({ key: 'onlyLatestUpdate', label: 'Baru di update terakhir' });
   if (f.metode && f.metode !== 'all') {
     chips.push({ key: 'metode', label: 'Metode: ' + (METODE_META[f.metode]?.label || f.metode) });
@@ -947,7 +980,8 @@ function renderCards(items, dict) {
               <span class="tag ${peng === 'CPNS' ? 'tag-blue' : 'tag-violet'}">${escapeHtml(peng)}</span>
               ${(() => {
                 const met = getRowMetode(r);
-                return `<span class="tag ${met.tagClass}" title="${escapeHtml(met.catatan)}">${escapeHtml(met.shortLabel)}</span>`;
+                const akr = getRowAkreditasi(r);
+                return `<span class="tag ${met.tagClass}" title="${escapeHtml(met.catatan)}">${escapeHtml(met.shortLabel)}</span><span class="tag ${akr.tagClass}" title="${escapeHtml(akr.catatan)}${akr.rujukan ? ' — ' + escapeHtml(akr.rujukan) : ''}">${escapeHtml(akr.shortLabel)}</span>`;
               })()}
               ${jen !== 'Umum' ? `<span class="tag tag-amber">${escapeHtml(jen)}</span>` : ''}
               ${r.gp ? `<span class="tag">${escapeHtml(r.gp.split(' | ')[0])}${r.gp.includes('|') ? '+' : ''}</span>` : ''}
@@ -1018,7 +1052,8 @@ function renderTable(items, dict) {
                     <span class="tag ${peng === 'CPNS' ? 'tag-blue' : 'tag-violet'}">${escapeHtml(peng)}</span>
                     ${(() => {
                       const met = getRowMetode(r);
-                      return `<span class="tag ${met.tagClass}">${escapeHtml(met.shortLabel)}</span>`;
+                      const akr = getRowAkreditasi(r);
+                      return `<span class="tag ${met.tagClass}">${escapeHtml(met.shortLabel)}</span><span class="tag ${akr.tagClass}" title="${escapeHtml(akr.catatan)}">${escapeHtml(akr.shortLabel)}</span>`;
                     })()}
                     ${jen && jen !== 'Umum' ? `<span class="tag tag-amber">${escapeHtml(jen)}</span>` : ''}
                     ${r.str ? `<span class="tag tag-rose">STR</span>` : ''}
@@ -1207,6 +1242,9 @@ function bindShellStaticEvents(root) {
   root.querySelector('#flt-event')?.addEventListener('change', (e) => {
     f().event = e.target.value; f().page = 1; applyFilterChange(root);
   });
+  root.querySelector('#flt-akreditasi')?.addEventListener('change', (e) => {
+    f().akreditasi = e.target.value; f().page = 1; applyFilterChange(root);
+  });
 
   // Jurusan live search (does not destroy #flt-jur-search DOM node)
   root.querySelector('#flt-jur-search')?.addEventListener('input', (e) => {
@@ -1302,7 +1340,7 @@ function bindChipEvents(root, chipsBox, f) {
       if (k.startsWith('jur:')) {
         const jIdx = Number(k.slice(4));
         f.jurusan = f.jurusan.filter(x => x !== jIdx);
-      } else if (k === 'strMode' || k === 'toeflMode' || k === 'metode' || k === 'instCat') {
+      } else if (k === 'strMode' || k === 'toeflMode' || k === 'metode' || k === 'instCat' || k === 'akreditasi') {
         f[k] = 'all';
       } else if (k === 'onlyWithSalary' || k === 'includeNoJur' || k === 'onlyLatestUpdate' || k === 'onlyDisabilitas' || k === 'includePusat') {
         f[k] = false;

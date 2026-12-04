@@ -249,6 +249,16 @@ const METODE_META = {
   unknown: { label: 'Cek Pengumuman', shortLabel: 'Cek Pengumuman', tagClass: '' }
 };
 
+const AKREDITASI_META = {
+  tanpa_akreditasi: { label: 'Tanpa Akreditasi PT (SLTA)', shortLabel: 'Tanpa Akr. PT', tagClass: 'tag-emerald' },
+  terakreditasi: { label: 'Hanya Terakreditasi BAN-PT/LAM', shortLabel: 'Terakreditasi BAN-PT', tagClass: 'tag-blue' },
+  min_b: { label: 'Min. Akreditasi B / Baik Sekali', shortLabel: 'Min. B / Baik Sekali', tagClass: 'tag-amber' },
+  min_a: { label: 'Wajib A / Unggul (Cum Laude)', shortLabel: 'Wajib A / Unggul', tagClass: 'tag-violet' },
+  unknown: { label: 'Cek Pengumuman (Akreditasi)', shortLabel: 'Cek Akreditasi', tagClass: '' }
+};
+
+const AKREDITASI_FILTER_VALUES = ['all', 'tanpa_akreditasi', 'terakreditasi', 'bebas_peringkat', 'min_b', 'min_a', 'unknown'];
+
 const TOEFL_REQ_REGEX = /toefl|ielts|toeic|pte\s*academic|ept\b|bahasa\s+inggris|bahasa\s+asing|bahasa\s+spanyol|bahasa\s+prancis/i;
 
 const SKD_PASSING_GRADE = {
@@ -559,6 +569,7 @@ const defaultFilters = () => ({
   onlyWithSalary: false,
   strMode: 'all', // all | no | yes
   toeflMode: 'all', // all | no | yes
+  akreditasi: 'all', // all | tanpa_akreditasi | terakreditasi | bebas_peringkat | min_b | min_a | unknown
   onlyLatestUpdate: false,
   metode: 'all', // all | full_cat | non_cat | mixed | unknown
   sort: 'salary_desc',
@@ -588,6 +599,7 @@ const store = {
   portalByInstansi: new Map(),
   instansiStatsByIdx: new Map(),
   jenisCounts: [],
+  akreditasiCounts: { tanpa_akreditasi: 0, terakreditasi: 0, bebas_peringkat: 0, min_b: 0, min_a: 0, unknown: 0 },
   disabilitasStats: { formasi: 0, kebutuhan: 0 },
   meta: null,
   totalKebutuhan: 0,
@@ -882,6 +894,7 @@ function buildHashString() {
     if (f.onlyWithSalary) params.set('sal', '1');
     if (f.strMode !== 'all') params.set('str', f.strMode);
     if (f.toeflMode !== 'all') params.set('toefl', f.toeflMode);
+    if (f.akreditasi && f.akreditasi !== 'all') params.set('akr', f.akreditasi);
     if (f.onlyLatestUpdate) params.set('upd', '1');
     if (f.metode !== 'all') params.set('met', f.metode);
     if (f.sort !== 'salary_desc') params.set('sort', f.sort);
@@ -960,6 +973,7 @@ function applyHashToState(hashStr = (typeof window !== 'undefined' ? window.loca
       if (params.get('sal') === '1') next.onlyWithSalary = true;
       if (['all', 'no', 'yes'].includes(params.get('str'))) next.strMode = params.get('str');
       if (['all', 'no', 'yes'].includes(params.get('toefl'))) next.toeflMode = params.get('toefl');
+      if (AKREDITASI_FILTER_VALUES.includes(params.get('akr'))) next.akreditasi = params.get('akr');
       if (params.get('upd') === '1') next.onlyLatestUpdate = true;
       if (['all', 'full_cat', 'non_cat', 'mixed', 'unknown'].includes(params.get('met'))) next.metode = params.get('met');
       if (['salary_desc', 'salary_asc', 'slots_desc', 'age_desc', 'name_asc'].includes(params.get('sort'))) {
@@ -1307,6 +1321,87 @@ function getRekMetode(rek) {
   return resolveMetodeInfo({ row: null, instansiName: rek.instansi || '', jabatanName: '', rek, dict: store.dict });
 }
 
+function isSltaOnlyTokens(gpTokens) {
+  return Array.isArray(gpTokens) && gpTokens.length > 0 && gpTokens.every(tok => /^SLTA\b/i.test(String(tok || '').trim()));
+}
+
+function resolveAkreditasiInfo({ row, instansiName, jenisName, gpTokens, hasCumLaudeReq }) {
+  const cfg = store.metodeConfig?.instansi?.[instansiName];
+  const akrCfg = cfg?.akreditasi || null;
+  const rujukan = akrCfg?.rujukan || (cfg?.nomorPengumuman ? `Pengumuman No. ${cfg.nomorPengumuman}` : '');
+  const sumber = normalizeExternalUrl(cfg?.sumber);
+
+  if (isSltaOnlyTokens(gpTokens)) {
+    return {
+      mode: 'tanpa_akreditasi',
+      ...AKREDITASI_META.tanpa_akreditasi,
+      verifiedBy: 'pdf_2026',
+      rujukan: rujukan || 'Persyaratan SSCASN BKN 2026',
+      catatan: 'Formasi jenjang SLTA/SMA/SMK sederajat tidak memerlukan akreditasi perguruan tinggi (cukup ijazah terdaftar Kemendikdasmen/Kemenag).',
+      sumber
+    };
+  }
+
+  const isCumLaude = Boolean(hasCumLaudeReq) || /lulusan\s+terbaik|cum\s*laude/i.test(String(jenisName || ''));
+  if (isCumLaude) {
+    return {
+      mode: 'min_a',
+      ...AKREDITASI_META.min_a,
+      verifiedBy: 'pdf_2026',
+      rujukan: rujukan || 'Persyaratan SSCASN BKN 2026',
+      catatan: 'Formasi Lulusan Terbaik (Cum Laude) wajib berasal dari Perguruan Tinggi terakreditasi A/Unggul dan Program Studi terakreditasi A/Unggul pada saat kelulusan.',
+      sumber
+    };
+  }
+
+  const byJenisMode = jenisName && akrCfg?.byJenis ? akrCfg.byJenis[jenisName] : null;
+  const rawMode = byJenisMode || akrCfg?.default || 'unknown';
+  const mode = AKREDITASI_META[rawMode] ? rawMode : 'unknown';
+
+  let catatan = akrCfg?.catatan || 'Cek pengumuman resmi instansi untuk kepastian syarat peringkat akreditasi PT/Prodi.';
+  if (byJenisMode === 'terakreditasi' && mode === 'terakreditasi' && akrCfg?.default === 'min_b') {
+    catatan = `Khusus jalur ${jenisName}: hanya mensyaratkan PT & Prodi terakreditasi BAN-PT/LAM tanpa peringkat minimal (berbeda dari formasi Umum/Disabilitas yang wajib min. B).`;
+  }
+
+  return {
+    mode,
+    ...AKREDITASI_META[mode],
+    verifiedBy: akrCfg?.verifiedBy || 'belum_terverifikasi',
+    rujukan,
+    catatan,
+    sumber
+  };
+}
+
+function getRowAkreditasi(r) {
+  if (!r) return { mode: 'unknown', ...AKREDITASI_META.unknown, verifiedBy: 'belum_terverifikasi', rujukan: '', catatan: '', sumber: null };
+  const instansiName = store.dict?.instansi?.[r.i] || '';
+  const jenisName = store.dict?.jenis?.[r.jf] || '';
+  return resolveAkreditasiInfo({
+    row: r,
+    instansiName,
+    jenisName,
+    gpTokens: r._gpTokens,
+    hasCumLaudeReq: r._hasCumLaudeReq
+  });
+}
+
+function getInstansiAkreditasi(instansiName) {
+  const cfg = store.metodeConfig?.instansi?.[instansiName];
+  const akrCfg = cfg?.akreditasi || null;
+  const rawMode = akrCfg?.default || 'unknown';
+  const mode = AKREDITASI_META[rawMode] ? rawMode : 'unknown';
+  return {
+    mode,
+    ...AKREDITASI_META[mode],
+    byJenis: akrCfg?.byJenis || null,
+    verifiedBy: akrCfg?.verifiedBy || 'belum_terverifikasi',
+    rujukan: akrCfg?.rujukan || (cfg?.nomorPengumuman ? `Pengumuman No. ${cfg.nomorPengumuman}` : ''),
+    catatan: akrCfg?.catatan || 'Cek pengumuman resmi instansi untuk kepastian syarat peringkat akreditasi PT/Prodi.',
+    sumber: normalizeExternalUrl(cfg?.sumber)
+  };
+}
+
 async function loadAllData() {
   await Promise.all([
     window.__CASN_FORMASI__ ? Promise.resolve(true) : loadDataScript('./data/formasi.js', true),
@@ -1374,12 +1469,14 @@ async function loadAllData() {
     }
   }
 
-  // Precompute TOEFL/Bahasa requirements, universal document categories, & structured requirement badges
+  // Precompute TOEFL/Bahasa requirements, Cum Laude A/Unggul reqs, universal document categories, & structured requirement badges
   const toeflReqSet = new Set();
+  const cumLaudeReqSet = new Set();
   store.reqBadgesByIdx = [];
   store.reqCategoryByIdx = (persyaratan || []).map((text, idx) => {
     const clean = stripHtmlTags(text);
     if (TOEFL_REQ_REGEX.test(clean)) toeflReqSet.add(idx);
+    if (/cum\s*laude|akreditasi[^.]*a\/unggul/i.test(clean)) cumLaudeReqSet.add(idx);
     store.reqBadgesByIdx[idx] = extractReqBadgesFromText(clean);
     return getReqDocCategory(clean);
   });
@@ -1390,6 +1487,7 @@ async function loadAllData() {
   });
   const instCatByIdx = (instansi || []).map(name => getInstansiCategory(name));
   const jenisCounts = new Array((jenis || []).length).fill(0);
+  const akreditasiCounts = { tanpa_akreditasi: 0, terakreditasi: 0, bebas_peringkat: 0, min_b: 0, min_a: 0, unknown: 0 };
   let disFormasi = 0;
   let disKebutuhan = 0;
 
@@ -1441,6 +1539,16 @@ async function loadAllData() {
     const gMin = r.g ? (r.g[0] || 0) : 0;
     const gMax = r.g ? (r.g[1] || r.g[0] || 0) : 0;
     const hasToefl = Array.isArray(r.req) && r.req.some(([reqIdx]) => toeflReqSet.has(reqIdx));
+    const hasCumLaudeReq = Array.isArray(r.req) && r.req.some(([reqIdx]) => cumLaudeReqSet.has(reqIdx));
+    const akrInfo = resolveAkreditasiInfo({
+      row: r,
+      instansiName: instansi[r.i] || '',
+      jenisName: jenis[r.jf] || '',
+      gpTokens,
+      hasCumLaudeReq
+    });
+    if (akreditasiCounts[akrInfo.mode] != null) akreditasiCounts[akrInfo.mode]++;
+    if (akrInfo.mode === 'tanpa_akreditasi' || akrInfo.mode === 'terakreditasi') akreditasiCounts.bebas_peringkat++;
 
     // Structured requirement badges strictly derived from valid SSCASN dict.persyaratan & r.str
     const reqBadges = [];
@@ -1534,6 +1642,8 @@ async function loadAllData() {
       _gMin: gMin,
       _gMax: gMax,
       _hasToefl: hasToefl,
+      _hasCumLaudeReq: hasCumLaudeReq,
+      _akreditasi: akrInfo.mode,
       _isDisabilitas: isDisabilitas,
       _instCat: instCatByIdx[r.i] || 'lembaga',
       _reqBadges: reqBadges,
@@ -1549,6 +1659,7 @@ async function loadAllData() {
 
   store.totalKebutuhan = totalKeb;
   store.jenisCounts = jenisCounts;
+  store.akreditasiCounts = akreditasiCounts;
   store.disabilitasStats = { formasi: disFormasi, kebutuhan: disKebutuhan };
   store.jenjangList = sortJenjangTokens(gpTokenSet);
 
@@ -1807,7 +1918,8 @@ function getInstansiStats(instIdx) {
     || store.tahapan.find(t => t.instansi === name)
     || null;
   const metode = resolveMetodeInfo({ row: null, instansiName: name, jabatanName: '', rek, dict: store.dict });
-  return { ...st, portal, metode };
+  const akreditasi = getInstansiAkreditasi(name);
+  return { ...st, portal, metode, akreditasi };
 }
 
 function rowMatchesBaseFilters(r, f, effUsia, effMinGaji, effMaxGaji, tokens, dict) {
@@ -1832,6 +1944,13 @@ function rowMatchesBaseFilters(r, f, effUsia, effMinGaji, effMaxGaji, tokens, di
   if (f.strMode === 'yes' && !r.str) return false;
   if (f.toeflMode === 'no' && r._hasToefl) return false;
   if (f.toeflMode === 'yes' && !r._hasToefl) return false;
+  if (f.akreditasi && f.akreditasi !== 'all') {
+    if (f.akreditasi === 'bebas_peringkat') {
+      if (r._akreditasi !== 'tanpa_akreditasi' && r._akreditasi !== 'terakreditasi') return false;
+    } else if (r._akreditasi !== f.akreditasi) {
+      return false;
+    }
+  }
   if (f.onlyLatestUpdate && !store.latestUpdatedInstansi.has(r.i)) return false;
   if (f.metode && f.metode !== 'all' && r._metode !== f.metode) return false;
   if (f.onlyWithSalary && !r.g) return false;
@@ -2030,8 +2149,11 @@ function getGroupedRows(rows, sortMode = store.filters.sort) {
     getInstansiStats,
     normalizeMetodeMode,
     METODE_META,
+    AKREDITASI_META,
     getRowMetode,
     getRekMetode,
+    getRowAkreditasi,
+    getInstansiAkreditasi,
     fmtNum,
     fmtRp,
     fmtRpShort,

@@ -5,7 +5,7 @@
 // js/analitik.js — Interactive Analytics Dashboard & Data Update History
 
   const {
-    store, PROVINCES, METODE_META, renderInstansiLogo, escapeHtml, fmtNum,
+    store, PROVINCES, METODE_META, AKREDITASI_META, renderInstansiLogo, escapeHtml, fmtNum,
     fmtRpShort, fmtDateTimeID, syncHashFromState, bindActivate
   } = window.CASNHub;
 
@@ -56,6 +56,7 @@ function computeAnalitikSummary(rows, metric = 'kebutuhan', includeJur = true) {
   const byPeng = new Map();
   const byJenis = new Map();
   const byMetode = new Map();
+  const byAkreditasi = new Map();
   const byGP = new Map();
   const byJab = new Map();
   const byJur = new Map();
@@ -74,6 +75,7 @@ function computeAnalitikSummary(rows, metric = 'kebutuhan', includeJur = true) {
     add(byPeng, r.p, w);
     add(byJenis, r.jf, w);
     add(byMetode, r._metode || 'unknown', w);
+    add(byAkreditasi, r._akreditasi || 'unknown', w);
     add(byProv, r._prov, w);
     add(byJab, r.j, w);
 
@@ -117,6 +119,7 @@ function computeAnalitikSummary(rows, metric = 'kebutuhan', includeJur = true) {
     topPeng: sortDesc([...byPeng.entries()]),
     topJenis: sortDesc([...byJenis.entries()]),
     topMetode: sortDesc([...byMetode.entries()]),
+    topAkreditasi: sortDesc([...byAkreditasi.entries()]),
     topProv: sortDesc([...byProv.entries()]).slice(0, 12),
     topGP: sortDesc([...byGP.entries()]).slice(0, 10),
     topJab: sortDesc([...byJab.entries()]).slice(0, 12),
@@ -329,6 +332,17 @@ function renderAnalitikDynamic(root) {
           })),
           unitLabel,
           'amber'
+        )}
+        <div style="height:16px;"></div>
+        <div style="font-size:12px;font-weight:700;color:var(--ink-3);margin-bottom:8px;text-transform:uppercase;">Syarat Akreditasi PT (Terverifikasi 2026)</div>
+        ${renderBars(
+          summary.topAkreditasi.map(([mode, val]) => ({
+            label: AKREDITASI_META[mode]?.label || mode,
+            val,
+            attr: `data-jump-akr="${mode}"`
+          })),
+          unitLabel,
+          'emerald'
         )}
       </div>
 
@@ -632,6 +646,7 @@ function bindAnalitikBodyEvents(bodyBox) {
   bindActivate(bodyBox, '[data-jump-peng]', el => store.jumpToExplorer({ pengadaan: el.dataset.jumpPeng, jurusan: jurFilter }));
   bindActivate(bodyBox, '[data-jump-jenis]', el => store.jumpToExplorer({ jenis: el.dataset.jumpJenis, jurusan: jurFilter }));
   bindActivate(bodyBox, '[data-jump-metode]', el => store.jumpToExplorer({ metode: el.dataset.jumpMetode, jurusan: jurFilter }));
+  bindActivate(bodyBox, '[data-jump-akr]', el => store.jumpToExplorer({ akreditasi: el.dataset.jumpAkr, jurusan: jurFilter }));
   bindActivate(bodyBox, '[data-jump-prov]', el => store.jumpToExplorer({ prov: el.dataset.jumpProv, jurusan: jurFilter }));
   bindActivate(bodyBox, '[data-jump-gp]', el => store.jumpToExplorer({ gp: el.dataset.jumpGp, jurusan: jurFilter }));
   bindActivate(bodyBox, '[data-jump-q]', el => store.jumpToExplorer({ q: el.dataset.jumpQ, jurusan: jurFilter }));

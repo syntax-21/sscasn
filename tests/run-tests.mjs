@@ -780,4 +780,78 @@ await test('data pelamar BKN, kurasi SKB PDF 2026, filter baru, UI baru, & jadwa
   hub.store.filters = hub.defaultFilters();
 });
 
+await test('filter & verifikasi syarat akreditasi PT (Tanpa Akreditasi PT, Hanya Terakreditasi BAN-PT, Min. B, Cum Laude, Unknown)', () => {
+  const counts = hub.store.akreditasiCounts;
+  const totalCounted = counts.tanpa_akreditasi + counts.terakreditasi + counts.min_b + counts.min_a + counts.unknown;
+  assert.equal(totalCounted, hub.store.rows.length, 'Penjumlahan seluruh kategori akreditasi harus sama dengan total formasi');
+  assert.equal(counts.bebas_peringkat, counts.tanpa_akreditasi + counts.terakreditasi);
+  assert.ok(counts.tanpa_akreditasi > 1500, 'Harus mendeteksi formasi SLTA/sederajat tanpa akreditasi PT');
+  assert.ok(counts.terakreditasi > 15000, 'Harus mendeteksi formasi terverifikasi hanya terakreditasi BAN-PT/LAM');
+
+  // 1. Filter Tanpa Akreditasi PT -> semua harus SLTA-only (termasuk BSSN)
+  hub.store.filters = { ...hub.defaultFilters(), akreditasi: 'tanpa_akreditasi' };
+  const sltaRows = hub.getFilteredRows();
+  assert.equal(sltaRows.length, counts.tanpa_akreditasi);
+  assert.ok(sltaRows.every(r => r._akreditasi === 'tanpa_akreditasi' && r._gpTokens.every(t => /^SLTA\b/i.test(t))));
+  const bssnIdx = hub.store.dict.instansi.indexOf('Badan Siber dan Sandi Negara');
+  assert.ok(sltaRows.some(r => r.i === bssnIdx), 'BSSN (100% SLTA) harus masuk Tanpa Akreditasi PT');
+
+  // 2. Filter Hanya Terakreditasi BAN-PT/LAM -> tidak boleh memuat BGN, Kejaksaan Umum/Disabilitas, Cum Laude, atau instansi belum terverifikasi
+  hub.store.filters = { ...hub.defaultFilters(), akreditasi: 'terakreditasi' };
+  const terakrRows = hub.getFilteredRows();
+  assert.equal(terakrRows.length, counts.terakreditasi);
+  const bgnIdx = hub.store.dict.instansi.indexOf('Badan Gizi Nasional');
+  const kejIdx = hub.store.dict.instansi.indexOf('Kejaksaan Republik Indonesia');
+  const kemenagIdx = hub.store.dict.instansi.indexOf('Kementerian Agama');
+  const kmdmIdx = hub.store.dict.instansi.indexOf('Kementerian Pendidikan Dasar dan Menengah');
+  const bkkbnIdx = hub.store.dict.instansi.indexOf('Kementerian Kependudukan Dan Pembangunan Keluarga/Badan Kependudukan Dan Keluarga Berencana Nasional');
+  assert.equal(terakrRows.some(r => r.i === bgnIdx), false, 'BGN (min. B) tidak boleh masuk filter Hanya Terakreditasi BAN-PT');
+  assert.equal(terakrRows.some(r => r.i === kemenagIdx), false, 'Kemenag (belum terverifikasi PDF lengkap) tidak boleh ditebak sebagai Hanya Terakreditasi');
+  assert.equal(terakrRows.some(r => r.i === kmdmIdx), false, 'Kemendikdasmen (belum terverifikasi PDF lengkap) tidak boleh ditebak sebagai Hanya Terakreditasi');
+  assert.equal(terakrRows.some(r => r.i === bkkbnIdx), false, 'Kemendukbangga/BKKBN (belum terverifikasi PDF lengkap) tidak boleh ditebak sebagai Hanya Terakreditasi');
+  assert.equal(terakrRows.some(r => /lulusan terbaik/i.test(hub.store.dict.jenis[r.jf] || '')), false, 'Cum Laude (A/Unggul) tidak boleh masuk Hanya Terakreditasi');
+
+  // Kejaksaan: Umum & Disabilitas harus min_b, Putra/Putri Papua harus terakreditasi, Cum Laude harus min_a
+  const kejRows = hub.store.rows.filter(r => r.i === kejIdx);
+  const kejUmum = kejRows.find(r => hub.store.dict.jenis[r.jf] === 'Umum');
+  const kejPapua = kejRows.find(r => hub.store.dict.jenis[r.jf] === 'Putra/Putri Papua');
+  const kejCum = kejRows.find(r => hub.store.dict.jenis[r.jf] === 'Lulusan Terbaik');
+  assert.equal(kejUmum._akreditasi, 'min_b', 'Kejaksaan Umum wajib Min. B/Sangat Baik sesuai PDF hal. 8');
+  assert.equal(kejPapua._akreditasi, 'terakreditasi', 'Kejaksaan Putra/Putri Papua cukup Terakreditasi sesuai PDF hal. 8');
+  assert.equal(kejCum._akreditasi, 'min_a', 'Kejaksaan Cum Laude wajib A/Unggul sesuai PDF hal. 6 & 8');
+
+  // 3. Filter gabungan bebas_peringkat
+  hub.store.filters = { ...hub.defaultFilters(), akreditasi: 'bebas_peringkat' };
+  const bebasRows = hub.getFilteredRows();
+  assert.equal(bebasRows.length, counts.bebas_peringkat);
+  assert.ok(bebasRows.every(r => r._akreditasi === 'tanpa_akreditasi' || r._akreditasi === 'terakreditasi'));
+
+  // 4. URL hash round-trip & UI render (Explorer sidebar, Drawer, Analitik, Bandingkan)
+  hub.store.route = 'jelajah';
+  hub.store.filters = { ...hub.defaultFilters(), akreditasi: 'terakreditasi' };
+  const hash = hub.buildHashString();
+  assert.ok(hash.includes('akr=terakreditasi'), 'URL hash harus menyimpan filter akr');
+  hub.store.filters = hub.defaultFilters();
+  hub.applyHashToState(hash);
+  assert.equal(hub.store.filters.akreditasi, 'terakreditasi');
+
+  hub.renderExplorer();
+  assert.ok(document.getElementById('view-jelajah').innerHTML.includes('id="flt-akreditasi"'));
+  assert.ok(document.getElementById('exp-chips-region').innerHTML.includes('Akreditasi:'));
+
+  hub.openDetailDrawer(kejUmum.id, { updateHash: false });
+  const drwHtml = document.getElementById('detail-drawer').innerHTML;
+  assert.ok(drwHtml.includes('Syarat Akreditasi Perguruan Tinggi') && drwHtml.includes('PENG-1/C/Cp.2/11/2026'));
+  hub.closeDetailDrawer({ updateHash: false });
+
+  hub.store.compareIds = [kejUmum.id, kejPapua.id];
+  hub.renderCompareView();
+  assert.ok(document.getElementById('view-bandingkan').innerHTML.includes('Syarat Akreditasi PT'));
+
+  hub.renderAnalitik();
+  assert.ok(document.getElementById('an-body').innerHTML.includes('Syarat Akreditasi PT (Terverifikasi 2026)'));
+
+  hub.store.filters = hub.defaultFilters();
+});
+
 console.log(`\nTotal: ${passed} passed, ${failed} failed`);

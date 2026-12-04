@@ -15,7 +15,13 @@ window.__CASN_METODE__ = {
       "syaratKhusus": [
         "IPK minimal 3,00 (Umum) atau 2,75 (Penyandang Disabilitas & Putra/Putri Papua) pada skala 4,00",
         "Perguruan Tinggi & Program Studi terakreditasi min. B/Baik Sekali BAN-PT/LAM (Cum Laude: A/Unggul)"
-      ]
+      ],
+      "akreditasi": {
+        "default": "min_b",
+        "verifiedBy": "pdf_2026",
+        "rujukan": "Pengumuman No. 001/PANSELNAS.BGN/XI/2026 (hal. 11–12)",
+        "catatan": "Wajib Perguruan Tinggi & Program Studi terakreditasi paling rendah B/Baik Sekali pada BAN-PT/LAM saat kelulusan (Cum Laude: A/Unggul)."
+      }
     },
     "Badan Intelijen Negara": {
       "mode": "non_cat",
@@ -29,8 +35,15 @@ window.__CASN_METODE__ = {
         { "nama": "Wawancara / Mental Ideologi & Pantukhir", "bobot": "Non-CAT", "menggugurkan": true }
       ],
       "syaratKhusus": [
-        "Pelaksanaan tahapan SKB terpusat di Jakarta sesuai pengumuman PENG-01/PANSEL CPNS/XI/2026"
-      ]
+        "Pelaksanaan tahapan SKB terpusat di Jakarta sesuai pengumuman PENG-01/PANSEL CPNS/XI/2026",
+        "PTN/PTS Akreditasi Unggul IPK min. 3,30; PTS selain Unggul (terakreditasi BAN-PT/LAM) IPK min. 3,50"
+      ],
+      "akreditasi": {
+        "default": "terakreditasi",
+        "verifiedBy": "pengumuman_2026",
+        "rujukan": "Pengumuman No. PENG-01/PANSEL CPNS/XI/2026",
+        "catatan": "PT dan/atau Prodi terakreditasi BAN-PT/LAM saat kelulusan tanpa syarat peringkat minimal (catatan: PTN/PTS Unggul IPK ≥3,30; PTS selain Unggul IPK ≥3,50). Formasi SLTA tidak butuh akreditasi PT."
+      }
     },
     "Badan Pemeriksa Keuangan": {
       "mode": "non_cat",
@@ -45,8 +58,14 @@ window.__CASN_METODE__ = {
       ],
       "syaratKhusus": [
         "IPK minimal 3,00 pada skala 4,00",
-        "Perguruan Tinggi dan/atau Program Studi terakreditasi BAN-PT/LAM saat kelulusan"
-      ]
+        "Perguruan Tinggi dan/atau Program Studi terakreditasi BAN-PT/LAM saat kelulusan (tanpa syarat peringkat minimal)"
+      ],
+      "akreditasi": {
+        "default": "terakreditasi",
+        "verifiedBy": "pdf_2026",
+        "rujukan": "Pengumuman No. 01/B/S.Peng/SETJEN/KPG.02.01/11/2026 (hal. 4)",
+        "catatan": "Hanya mensyaratkan PT dan/atau Prodi terakreditasi BAN-PT/LAM saat kelulusan tanpa syarat peringkat minimal (C/Baik dapat melamar)."
+      }
     },
     "Badan Pengawasan Keuangan dan Pembangunan": {
       "mode": "non_cat",
@@ -60,8 +79,14 @@ window.__CASN_METODE__ = {
       ],
       "syaratKhusus": [
         "IPK paling rendah 3,00 pada skala 4,00",
-        "Institusi perguruan tinggi dan program studi terakreditasi pada pangkalan data BAN-PT"
-      ]
+        "Institusi perguruan tinggi dan program studi terakreditasi pada pangkalan data BAN-PT (tanpa syarat peringkat minimal)"
+      ],
+      "akreditasi": {
+        "default": "terakreditasi",
+        "verifiedBy": "pdf_2026",
+        "rujukan": "Pengumuman No. KP.00.01/PENG-2/SU/02/2026 (hal. 2)",
+        "catatan": "Hanya mensyaratkan PT dan Prodi terakreditasi pada pangkalan data BAN-PT tanpa syarat peringkat minimal (C/Baik dapat melamar)."
+      }
     },
     "Badan Pusat Statistik": {
       "mode": "full_cat",
@@ -73,8 +98,14 @@ window.__CASN_METODE__ = {
       ],
       "syaratKhusus": [
         "IPK minimal 2,75 pada skala 4,00",
-        "Unggah bukti akreditasi program studi (PDF) dari BAN-PT/PDDikti saat kelulusan"
-      ]
+        "Unggah bukti akreditasi program studi (PDF) dari BAN-PT/PDDikti saat kelulusan (tanpa syarat peringkat minimal)"
+      ],
+      "akreditasi": {
+        "default": "terakreditasi",
+        "verifiedBy": "pdf_2026",
+        "rujukan": "Pengumuman No. B-2/02000/KP.100/2026 (hal. 3–4, 6)",
+        "catatan": "Hanya mensyaratkan PT dan/atau Prodi terakreditasi BAN-PT/PDDikti saat kelulusan tanpa syarat peringkat minimal (C/Baik dapat melamar)."
+      }
     },
     "Badan Siber dan Sandi Negara": {
       "mode": "non_cat",
@@ -88,8 +119,15 @@ window.__CASN_METODE__ = {
         { "nama": "Penelitian Personel (Litpers)", "bobot": "Sistem Gugur", "menggugurkan": true, "catatan": "Penelusuran rekam jejak" }
       ],
       "syaratKhusus": [
-        "Tidak buta warna (baik parsial maupun total) — wajib unggah Surat Keterangan Tidak Buta Warna"
-      ]
+        "Tidak buta warna (baik parsial maupun total) — wajib unggah Surat Keterangan Tidak Buta Warna",
+        "Seluruh formasi CPNS BSSN 2026 berjenjang SLTA/SMK sederajat (tidak membutuhkan akreditasi perguruan tinggi)"
+      ],
+      "akreditasi": {
+        "default": "tanpa_akreditasi",
+        "verifiedBy": "pdf_2026",
+        "rujukan": "Pengumuman No. PENG.102/BSSN/SU/KP.02.01/11/2026 (hal. 2–4)",
+        "catatan": "Seluruh formasi CPNS BSSN 2026 (200 kursi) merupakan kualifikasi SLTA/SMK sederajat — tidak membutuhkan akreditasi perguruan tinggi."
+      }
     },
     "Kejaksaan Republik Indonesia": {
       "mode": "non_cat",
@@ -103,13 +141,24 @@ window.__CASN_METODE__ = {
         { "nama": "Tes Kesehatan (Jasmani & Jiwa)", "bobot": "Sistem Gugur", "menggugurkan": true }
       ],
       "syaratKhusus": [
+        "Akreditasi PT & Prodi: Umum & Disabilitas min. B/Sangat Baik, Cum Laude A/Unggul, Putra/Putri Papua cukup Terakreditasi",
         "Syarat tinggi badan & tidak buta warna sesuai lampiran jabatan",
         "Khusus Jaksa Ahli Pertama: belum pernah menikah dan bersedia tidak menikah hingga diangkat PNS",
         "Sertifikat TOEFL/IELTS/TOEIC asli masih berlaku bagi jabatan yang mensyaratkan"
-      ]
+      ],
+      "akreditasi": {
+        "default": "min_b",
+        "byJenis": {
+          "Putra/Putri Papua": "terakreditasi"
+        },
+        "verifiedBy": "pdf_2026",
+        "rujukan": "Pengumuman No. PENG-1/C/Cp.2/11/2026 (hal. 6, 8)",
+        "catatan": "Formasi Umum & Disabilitas wajib PT & Prodi minimal B/Sangat Baik; Cum Laude wajib A/Unggul; khusus Putra/Putri Papua cukup Terakreditasi BAN-PT/LAM tanpa peringkat minimal."
+      }
     },
     "Kementerian Agama": {
       "mode": "non_cat",
+      "nomorPengumuman": "1/SJ/KP.00.1/Peng/11/2026",
       "catatan": "SKB terdiri dari CAT BKN (50%), Praktik dan Sikap Kerja Berwawasan Moderasi Beragama (40%), serta Wawancara Moderasi Beragama (10%). Integrasi akhir SKD 40% + SKB 60%.",
       "sumber": "https://drive.google.com/file/d/1QxBI3ywEs-kfpMLix_LevD1qF0BPiDvz/view?usp=drive_link",
       "skbItems": [
@@ -119,7 +168,13 @@ window.__CASN_METODE__ = {
       ],
       "syaratKhusus": [
         "Cek lampiran PDF resmi Kemenag untuk syarat satuan kerja & kualifikasi keagamaan/bahasa asing"
-      ]
+      ],
+      "akreditasi": {
+        "default": "unknown",
+        "verifiedBy": "belum_terverifikasi",
+        "rujukan": "Pengumuman No. 1/SJ/KP.00.1/Peng/11/2026",
+        "catatan": "Wajib PT dan/atau Prodi terakreditasi BAN-PT/LAM/PDDikti saat kelulusan; cek naskah lengkap pengumuman resmi Kemenag untuk kepastian ada/tidaknya syarat peringkat minimal per jabatan/satker."
+      }
     },
     "Kementerian Hak Asasi Manusia": {
       "mode": "non_cat",
@@ -133,8 +188,14 @@ window.__CASN_METODE__ = {
       ],
       "syaratKhusus": [
         "IPK minimal 2,75 (skala 4,00)",
-        "Tangkapan layar status akreditasi prodi dari direktori BAN-PT / LAM saat kelulusan"
-      ]
+        "Tangkapan layar status akreditasi prodi dari direktori BAN-PT / LAM saat kelulusan (Umum: tanpa peringkat minimal; Cum Laude: A/Unggul)"
+      ],
+      "akreditasi": {
+        "default": "terakreditasi",
+        "verifiedBy": "pdf_2026",
+        "rujukan": "Pengumuman No. SEK-1143.KP.02.01 TAHUN 2026 (hal. 3–6)",
+        "catatan": "Jalur Umum/Disabilitas/Papua hanya mensyaratkan PT dan/atau Prodi terakreditasi BAN-PT/LAM saat kelulusan tanpa syarat peringkat minimal (Cum Laude: A/Unggul; SLTA: tanpa akreditasi PT)."
+      }
     },
     "Kementerian Hukum": {
       "mode": "full_cat",
@@ -145,9 +206,15 @@ window.__CASN_METODE__ = {
         { "nama": "SKB CAT BKN", "bobot": "100%", "menggugurkan": false, "catatan": "100 soal, 90 menit, nilai maks. 500" }
       ],
       "syaratKhusus": [
-        "IPK minimal 2,75 (Umum) dengan PT & Prodi terakreditasi BAN-PT saat kelulusan",
+        "IPK minimal 2,75 (Umum) dengan PT & Prodi terakreditasi BAN-PT saat kelulusan (tanpa peringkat minimal)",
         "Khusus Cum Laude: PT & Prodi terakreditasi A/Unggul pada tahun kelulusan"
-      ]
+      ],
+      "akreditasi": {
+        "default": "terakreditasi",
+        "verifiedBy": "pdf_2026",
+        "rujukan": "Pengumuman No. SEK.2-KP.02.01-326 (hal. 2–5)",
+        "catatan": "Jalur Umum/Disabilitas/Papua hanya mensyaratkan PT dan/atau Prodi terakreditasi BAN-PT pada tahun kelulusan tanpa syarat peringkat minimal (Cum Laude: A/Unggul; SLTA: tanpa akreditasi PT)."
+      }
     },
     "Kementerian Imigrasi dan Pemasyarakatan": {
       "mode": "non_cat",
@@ -183,8 +250,15 @@ window.__CASN_METODE__ = {
         }
       ],
       "syaratKhusus": [
-        "Tes Kesehatan & Kesamaptaan bersifat menggugurkan bila tidak memenuhi ambang batas fisik/medis"
-      ]
+        "Tes Kesehatan & Kesamaptaan bersifat menggugurkan bila tidak memenuhi ambang batas fisik/medis",
+        "Pelamar D-III/S-1/S-2 jalur Umum cukup PT/Prodi terakreditasi BAN-PT (Cum Laude: A/Unggul); formasi SLTA tanpa akreditasi PT"
+      ],
+      "akreditasi": {
+        "default": "terakreditasi",
+        "verifiedBy": "pengumuman_2026",
+        "rujukan": "Pengumuman No. SDM/SA.02.01/19/2026",
+        "catatan": "Jalur Umum/Disabilitas/Papua hanya mensyaratkan PT dan/atau Prodi terakreditasi BAN-PT pada tahun kelulusan tanpa syarat peringkat minimal (Cum Laude: A/Unggul; SLTA: tanpa akreditasi PT)."
+      }
     },
     "Kementerian Kehutanan": {
       "mode": "non_cat",
@@ -198,8 +272,15 @@ window.__CASN_METODE__ = {
         { "nama": "Afirmasi Sertifikat Kompetensi Kehutanan/Karhutla", "bobot": "+10% SKB", "menggugurkan": false, "catatan": "Bagi jabatan tertentu (Polhut, Manggala Agni, PEH, Penyuluh, Perawat Satwa)" }
       ],
       "syaratKhusus": [
-        "Jabatan lapangan (Polisi Kehutanan / Manggala Agni) mewajibkan syarat fisik, kesehatan, & kesamaptaan sesuai lampiran"
-      ]
+        "Jabatan lapangan (Polisi Kehutanan / Manggala Agni) mewajibkan syarat fisik, kesehatan, & kesamaptaan sesuai lampiran",
+        "Lulusan PT cukup terakreditasi BAN-PT/LAM saat kelulusan (tanpa peringkat minimal); formasi SLTA/SMK tidak butuh akreditasi PT"
+      ],
+      "akreditasi": {
+        "default": "terakreditasi",
+        "verifiedBy": "pengumuman_2026",
+        "rujukan": "Pengumuman No. PG.2/MENHUT-SETJEN/ROSDM/PEG.02/11/2026",
+        "catatan": "Pelamar PT (D-III/S-1/S-2) hanya mensyaratkan PT dan/atau Prodi terakreditasi BAN-PT/LAM saat kelulusan tanpa syarat peringkat minimal; 1.365 formasi SLTA/SMK tidak membutuhkan akreditasi PT."
+      }
     },
     "Kementerian Kelautan dan Perikanan": {
       "mode": "non_cat",
@@ -211,19 +292,33 @@ window.__CASN_METODE__ = {
         { "nama": "SKB Tambahan (Potensi/Kepribadian, IQ, SJT, dll.)", "bobot": "50%", "menggugurkan": false }
       ],
       "syaratKhusus": [
-        "Jabatan pelayaran/pengawas kapal tertentu mensyaratkan sertifikat BST / ANKAPIN / ATKAPIN sesuai lampiran"
-      ]
+        "Jabatan pelayaran/pengawas kapal tertentu mensyaratkan sertifikat BST / ANKAPIN / ATKAPIN sesuai lampiran",
+        "Pelamar PT hanya mensyaratkan PT/Prodi terakreditasi BAN-PT/LAM tanpa peringkat minimal; formasi SLTA/SMK tanpa akreditasi PT"
+      ],
+      "akreditasi": {
+        "default": "terakreditasi",
+        "verifiedBy": "pengumuman_2026",
+        "rujukan": "Pengumuman No. B.1389/SJ/KP.310/XI/2026",
+        "catatan": "Pelamar PT hanya mensyaratkan PT dan/atau Prodi terakreditasi BAN-PT/LAM saat kelulusan tanpa syarat peringkat minimal; 54 formasi SLTA/SMK tidak membutuhkan akreditasi PT."
+      }
     },
     "Kementerian Kependudukan Dan Pembangunan Keluarga/Badan Kependudukan Dan Keluarga Berencana Nasional": {
       "mode": "full_cat",
+      "nomorPengumuman": "7608/KP.02.02/B4/2026",
       "catatan": "SKB Full CAT BKN (100%) tanpa SKB Tambahan Non-CAT. Integrasi nilai akhir: SKD 40% + SKB 60%.",
       "sumber": "https://drive.google.com/drive/folders/1h8uxuCdjRXsDqtqodFoHwDGUXQcRk3ui",
       "skbItems": [
         { "nama": "SKB CAT BKN", "bobot": "100%", "menggugurkan": false, "catatan": "Tanpa tes tambahan Non-CAT" }
       ],
       "syaratKhusus": [
-        "Buka folder PDF resmi Kemendukbangga/BKKBN untuk syarat administrasi & format surat pernyataan per formasi"
-      ]
+        "Buka folder PDF resmi Kemendukbangga/BKKBN untuk syarat administrasi & kepastian peringkat akreditasi per formasi"
+      ],
+      "akreditasi": {
+        "default": "unknown",
+        "verifiedBy": "belum_terverifikasi",
+        "rujukan": "Pengumuman No. 7608/KP.02.02/B4/2026",
+        "catatan": "Wajib bukti akreditasi BAN-PT/PDDikti (Cum Laude: A/Unggul); buka folder PDF resmi Kemendukbangga/BKKBN untuk memastikan ada/tidaknya syarat peringkat minimal pada formasi Umum."
+      }
     },
     "Kementerian Kesehatan": {
       "mode": "mixed",
@@ -249,9 +344,15 @@ window.__CASN_METODE__ = {
         }
       ],
       "syaratKhusus": [
-        "Perguruan Tinggi/Prodi terakreditasi BAN-PT / LAM-PTKes / Pusdiknakes",
+        "Perguruan Tinggi/Prodi terakreditasi BAN-PT / LAM-PTKes / Pusdiknakes saat kelulusan (tanpa syarat peringkat minimal)",
         "STR aktif sesuai daftar jabatan pada Lampiran 2 SE Persyaratan Kualdik & STR CPNS 2026"
-      ]
+      ],
+      "akreditasi": {
+        "default": "terakreditasi",
+        "verifiedBy": "pdf_2026",
+        "rujukan": "Pengumuman No. KP.01.02/A/19423/2026 (hal. 2)",
+        "catatan": "Hanya mensyaratkan PT dan/atau Prodi terakreditasi BAN-PT/LAM-PTKes/Pusdiknakes saat kelulusan tanpa syarat peringkat minimal (C/Baik dapat melamar)."
+      }
     },
     "Kementerian Keuangan": {
       "mode": "non_cat",
@@ -265,8 +366,15 @@ window.__CASN_METODE__ = {
       ],
       "syaratKhusus": [
         "IPK minimal 3,00 (S-1/D-IV & D-III umum; jabatan tertentu cek lampiran PENG-1/PANREK/2026)",
+        "Umum/Disabilitas/Papua cukup PT/Prodi terakreditasi BAN-PT/LAM (Cum Laude: A/Unggul; SLTA: tanpa akreditasi PT)",
         "Jabatan lapangan/pelayaran tertentu mensyaratkan tidak buta warna & tinggi badan min. 165 cm (pria) / 157 cm (wanita) atau 163 cm (awak kapal)"
-      ]
+      ],
+      "akreditasi": {
+        "default": "terakreditasi",
+        "verifiedBy": "pdf_2026",
+        "rujukan": "Pengumuman No. PENG-1/PANREK/2026 (hal. 2, 4, 6–7)",
+        "catatan": "Jalur Umum/Disabilitas/Papua hanya mensyaratkan PT dan/atau Prodi terakreditasi BAN-PT/LAM/PDDikti saat kelulusan tanpa syarat peringkat minimal (Cum Laude: A/Unggul; SLTA: tanpa akreditasi PT)."
+      }
     },
     "Kementerian Koperasi": {
       "mode": "full_cat",
@@ -278,8 +386,15 @@ window.__CASN_METODE__ = {
         { "nama": "Afirmasi TPK ≥120 (KDKMP / Kampung Nelayan)", "bobot": "+10% SKB", "menggugurkan": false }
       ],
       "syaratKhusus": [
-        "Cek pengumuman No. 12/Pum/SM.KOP/2026 di pengumuman-cpns2026.kop.go.id untuk ketentuan afirmasi KDKMP"
-      ]
+        "Cek pengumuman No. 12/Pum/SM.KOP/2026 di pengumuman-cpns2026.kop.go.id untuk ketentuan afirmasi KDKMP",
+        "Umum: PT/Prodi terakreditasi BAN-PT tanpa syarat peringkat minimal (IPK min. 2,75); Cum Laude: A/Unggul"
+      ],
+      "akreditasi": {
+        "default": "terakreditasi",
+        "verifiedBy": "pengumuman_2026",
+        "rujukan": "Pengumuman No. 12/Pum/SM.KOP/2026",
+        "catatan": "Jalur Umum/Disabilitas/Papua hanya mensyaratkan PT dan/atau Prodi terakreditasi BAN-PT saat kelulusan tanpa syarat peringkat minimal (Cum Laude: A/Unggul)."
+      }
     },
     "Kementerian Luar Negeri": {
       "mode": "non_cat",
@@ -292,8 +407,15 @@ window.__CASN_METODE__ = {
         { "nama": "Pemeriksaan Kesehatan Fisik & Psikis", "bobot": "Sistem Gugur", "menggugurkan": true }
       ],
       "syaratKhusus": [
-        "Wajib sertifikat bahasa asing (TOEFL/IELTS atau bahasa resmi PBB sesuai formasi) yang masih berlaku"
-      ]
+        "Wajib sertifikat bahasa asing (TOEFL/IELTS atau bahasa resmi PBB sesuai formasi) yang masih berlaku",
+        "IPK minimal 2,80; resmi tanpa syarat peringkat akreditasi minimal (cukup terakreditasi BAN-PT/LAM saat lulus)"
+      ],
+      "akreditasi": {
+        "default": "terakreditasi",
+        "verifiedBy": "pdf_2026",
+        "rujukan": "Pengumuman No. PENGUMUMAN/00006/KP/11/2026/03 (hal. 8, 13)",
+        "catatan": "Resmi tanpa syarat peringkat akreditasi minimal — hanya mensyaratkan PT dan/atau Prodi terakreditasi BAN-PT/LAM/PDDikti saat kelulusan (C/Baik dapat melamar)."
+      }
     },
     "Kementerian Pendidikan Dasar dan Menengah": {
       "mode": "mixed",
@@ -315,7 +437,13 @@ window.__CASN_METODE__ = {
       "syaratKhusus": [
         "Pelamar JF Guru SNT: IPK minimal 3,25 (skala 4,00) dan memiliki Sertifikat Pendidik (PPG)",
         "Cek pengumuman lengkap formasi teknis non-guru di casn.kemendikdasmen.go.id"
-      ]
+      ],
+      "akreditasi": {
+        "default": "unknown",
+        "verifiedBy": "belum_terverifikasi",
+        "rujukan": "casn.kemendikdasmen.go.id",
+        "catatan": "Wajib PT dan/atau Prodi terakreditasi BAN-PT/LAM saat kelulusan; cek naskah pengumuman lengkap di casn.kemendikdasmen.go.id untuk memastikan ada/tidaknya syarat peringkat minimal."
+      }
     },
     "Kementerian Pendidikan Tinggi, Sains, dan Teknologi": {
       "mode": "non_cat",
@@ -340,7 +468,13 @@ window.__CASN_METODE__ = {
       ],
       "syaratKhusus": [
         "Cek lampiran Pengumuman No. 4471/DST/A3/KP.01.00/2026 di osdm.kemdiktisaintek.go.id/pengadaan"
-      ]
+      ],
+      "akreditasi": {
+        "default": "unknown",
+        "verifiedBy": "belum_terverifikasi",
+        "rujukan": "Pengumuman No. 4471/DST/A3/KP.01.00/2026",
+        "catatan": "Cek lampiran resmi di osdm.kemdiktisaintek.go.id/pengadaan untuk rincian syarat akreditasi per jabatan (Dosen/Tendik/SMA Unggul Garuda)."
+      }
     },
     "Kementerian Pertanian": {
       "mode": "full_cat",
@@ -352,8 +486,14 @@ window.__CASN_METODE__ = {
       ],
       "syaratKhusus": [
         "IPK minimal 3,00 (dan 3,25 untuk beberapa jabatan tertentu sesuai lampiran)",
-        "PT & Prodi terakreditasi BAN-PT pada saat kelulusan (Cum Laude: A/Unggul)"
-      ]
+        "PT & Prodi terakreditasi BAN-PT/PDDikti saat kelulusan tanpa syarat peringkat minimal (Cum Laude: A/Unggul; SLTA: tanpa akreditasi PT)"
+      ],
+      "akreditasi": {
+        "default": "terakreditasi",
+        "verifiedBy": "pdf_2026",
+        "rujukan": "Pengumuman No. B-3728/KP.110/A2/11/2026 (hal. 2, 4–7, 9)",
+        "catatan": "Jalur Umum/Disabilitas/Papua hanya mensyaratkan PT dan/atau Prodi terakreditasi BAN-PT/PDDikti saat kelulusan tanpa syarat peringkat minimal (Cum Laude: A/Unggul; 90 formasi SLTA/SMK tanpa akreditasi PT)."
+      }
     },
     "Kementerian Sosial": {
       "mode": "non_cat",
@@ -366,15 +506,22 @@ window.__CASN_METODE__ = {
       ],
       "syaratKhusus": [
         "IPK minimal 3,00 pada skala 4,00",
+        "PT & Prodi terakreditasi BAN-PT/LAM-PTKes saat kelulusan tanpa syarat peringkat minimal (4 formasi PPPK Teknis SLTA tanpa akreditasi PT)",
         "Bersedia bertempat tinggal di sekitar lingkungan Sekolah Rakyat",
         "Pelamar tidak aktif mengajar wajib pengalaman mengajar kumulatif minimal 2 tahun"
-      ]
+      ],
+      "akreditasi": {
+        "default": "terakreditasi",
+        "verifiedBy": "pdf_2026",
+        "rujukan": "Pengumuman No. 1995/1/KP.01.01/06/2026 (hal. 5)",
+        "catatan": "PPPK Sekolah Rakyat jenjang PT mensyaratkan PT & Prodi terakreditasi BAN-PT/LAM-PTKes saat kelulusan tanpa syarat peringkat minimal; 4 formasi PPPK Teknis SLTA tidak membutuhkan akreditasi PT."
+      }
     },
     "Kepolisian Negara": {
       "mode": "non_cat",
       "nomorPengumuman": "Peng/33/XI/KEP./2026",
       "catatan": "SKB terdiri dari CAT BKN (70%) dan Tes Psikologi Polri (30%), ditambah Pemeriksaan Kesehatan (Rikkes) dan Penelusuran Mental Kepribadian (PMK, nilai min. 60) yang bersifat menggugurkan.",
-      "sumber": "https://drive.google.com/drive/folders/1yAzAmppXB4_e5RJSfW8aWE8ih-iSUCFO?usp=sharing",
+      "sumber": "https://drive.google.com/file/d/1ROe2trdad2Tk6Vl3Uk5BUFGWZpzOP9Hf/view",
       "skbItems": [
         { "nama": "SKB CAT BKN", "bobot": "70%", "menggugurkan": false },
         { "nama": "Tes Psikologi Polri", "bobot": "30%", "menggugurkan": false },
@@ -382,8 +529,15 @@ window.__CASN_METODE__ = {
         { "nama": "Penelusuran Mental Kepribadian (PMK)", "bobot": "Min. 60 (Gugur)", "menggugurkan": true }
       ],
       "syaratKhusus": [
-        "Buka folder PDF resmi pengadaan CPNS Polri TA 2026 untuk rincian syarat tiap satuan kerja"
-      ]
+        "PTN/PTS & Prodi terakreditasi BAN-PT/LAM-PTKes/Pusdiknakes saat ijazah dikeluarkan tanpa syarat peringkat minimal (Cum Laude: A/Unggul)",
+        "Buka PDF resmi PENG/33/XI/KEP./2026 untuk rincian syarat tiap satuan kerja"
+      ],
+      "akreditasi": {
+        "default": "terakreditasi",
+        "verifiedBy": "pdf_2026",
+        "rujukan": "Pengumuman Kapolri No. PENG/33/XI/KEP./2026 (hal. 4–6)",
+        "catatan": "Jalur Umum/Disabilitas/Papua hanya mensyaratkan PTN/PTS & Prodi terakreditasi BAN-PT/LAM-PTKes/Pusdiknakes saat ijazah dikeluarkan tanpa syarat peringkat minimal (Cum Laude: A/Unggul)."
+      }
     },
     "Mahkamah Agung RI": {
       "mode": "non_cat",
@@ -420,9 +574,16 @@ window.__CASN_METODE__ = {
       ],
       "syaratKhusus": [
         "IPK minimal 2,75–3,00 sesuai jabatan (Calon Hakim Agama & jabatan tertentu min. 3,00)",
+        "Pelamar PT cukup terakreditasi BAN-PT/PDDikti tanpa syarat peringkat minimal; Pengamanan Persidangan SLTA tidak butuh akreditasi PT",
         "Sertifikat TOEFL PBT/ITP ≥475, iBT ≥45–50, atau IELTS ≥5,0 sesuai jabatan",
         "Pengamanan Persidangan: belum pernah menikah, tinggi badan/IMT dokter pemerintah, sertifikat bela diri diutamakan"
-      ]
+      ],
+      "akreditasi": {
+        "default": "terakreditasi",
+        "verifiedBy": "pdf_2026",
+        "rujukan": "Pengumuman No. 34/SEK/PENG.KP1.1.2/XI/2026 (hal. 4, 7, 9)",
+        "catatan": "Pelamar D-III/S-1 hanya mensyaratkan PT dan/atau Prodi terakreditasi BAN-PT/PDDikti saat kelulusan tanpa syarat peringkat minimal; formasi Pengamanan Persidangan SLTA tidak membutuhkan akreditasi PT."
+      }
     }
   }
 };

@@ -6,7 +6,7 @@
 
   const {
     store, PROVINCES, DOC_CATEGORIES, stripHtmlTags, renderInstansiLogo, escapeHtml,
-    normalizeExternalUrl, getRowMetode, getInstansiPortal, getInstansiPelamar, fmtNum, fmtSalaryFull, fmtDateID,
+    normalizeExternalUrl, getRowMetode, getRowAkreditasi, getInstansiPortal, getInstansiPelamar, fmtNum, fmtSalaryFull, fmtDateID,
     getStageStatus, getRelatedTahapan, syncHashFromState, syncBodyScrollLock,
     copyTextToClipboard, showToast, activateFocusTrap, releaseFocusTrap
   } = window.CASNHub;
@@ -111,11 +111,15 @@ function renderDetailDrawer() {
   const groupRows = store.rowsByGroup?.get(`${r.i}:${r.j}`) || [];
   const otherLocs = groupRows.filter(x => x.id !== r.id);
 
-  // Related jadwal tahapan, portal resmi, pelamar BKN & metode seleksi
+  // Related jadwal tahapan, portal resmi, pelamar BKN, akreditasi & metode seleksi
   const relatedRek = getRelatedTahapan(r);
   const portal = getInstansiPortal(r.i) || getInstansiPortal(inst);
   const pelamar = getInstansiPelamar(r.i);
   const metode = getRowMetode(r);
+  const akreditasi = getRowAkreditasi(r);
+  const akrVerifyLbl = akreditasi.verifiedBy === 'pdf_2026'
+    ? 'Terverifikasi PDF 2026'
+    : (akreditasi.verifiedBy === 'pengumuman_2026' ? 'Terverifikasi Pengumuman 2026' : 'Perlu Cek Pengumuman');
   const now = new Date();
 
   const renderDrawerSkbDetails = () => {
@@ -167,6 +171,7 @@ function renderDetailDrawer() {
         <div class="tag-row" style="margin-top:8px;">
           <span class="tag tag-blue">${escapeHtml(peng)}</span>
           <span class="tag ${metode.tagClass}">${escapeHtml(metode.label)}</span>
+          <span class="tag ${akreditasi.tagClass}" title="${escapeHtml(akreditasi.catatan)}">${escapeHtml(akreditasi.shortLabel)}</span>
           <span class="tag">${escapeHtml(jenis)}</span>
           <span class="tag">${escapeHtml(eventName)}</span>
           ${r.str ? `<span class="tag tag-rose">Wajib STR</span>` : `<span class="tag tag-emerald">Tanpa STR</span>`}
@@ -210,6 +215,20 @@ function renderDetailDrawer() {
           </div>
         </div>
       ` : ''}
+
+      <div class="drawer-section">
+        <h3>
+          <span>Syarat Akreditasi Perguruan Tinggi</span>
+          <span style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;text-transform:none;">
+            <span class="tag ${akreditasi.verifiedBy === 'belum_terverifikasi' ? '' : 'tag-emerald'}" style="font-size:10.5px;">${escapeHtml(akrVerifyLbl)}</span>
+            <span class="tag ${akreditasi.tagClass}">${escapeHtml(akreditasi.label)}</span>
+          </span>
+        </h3>
+        <div class="jobdesc-box" style="display:flex;flex-direction:column;gap:6px;">
+          <div>${escapeHtml(akreditasi.catatan)}</div>
+          ${akreditasi.rujukan ? `<div style="font-size:11.5px;color:var(--ink-3);">Rujukan resmi: <strong style="color:var(--ink-2);">${escapeHtml(akreditasi.rujukan)}</strong></div>` : ''}
+        </div>
+      </div>
 
       ${r._reqBadges && r._reqBadges.length ? `
         <div class="drawer-section">

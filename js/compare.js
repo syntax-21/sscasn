@@ -6,7 +6,7 @@
 
   const {
     store, PROVINCES, DOC_CATEGORIES, renderInstansiLogo, escapeHtml, sanitizeCsvCell,
-    normalizeExternalUrl, getRowMetode,
+    normalizeExternalUrl, getRowMetode, getRowAkreditasi,
     fmtNum, fmtSalaryFull, fmtSalaryRange, fmtDateID, getStageStatus,
     getRelatedTahapan, showToast
   } = window.CASNHub;
@@ -186,6 +186,20 @@ function renderCompareView() {
           <tr>
             <td class="cmp-row-lbl">Syarat STR</td>
             ${items.map(r => `<td>${r.str ? '<span class="tag tag-rose">Wajib STR</span>' : '<span class="tag tag-emerald">Tidak Wajib</span>'}</td>`).join('')}
+          </tr>
+          <tr>
+            <td class="cmp-row-lbl">Syarat Akreditasi PT</td>
+            ${items.map(r => {
+              const akr = getRowAkreditasi(r);
+              const friendly = akr.mode === 'tanpa_akreditasi' || akr.mode === 'terakreditasi';
+              return `
+                <td class="${friendly ? 'cmp-highlight' : ''}">
+                  <div><span class="tag ${akr.tagClass}">${escapeHtml(akr.label)}</span></div>
+                  <div style="font-size:11.5px;color:var(--ink-2);margin-top:4px;font-weight:400;">${escapeHtml(akr.catatan)}</div>
+                  ${akr.rujukan ? `<div style="font-size:11px;color:var(--ink-3);margin-top:3px;">${escapeHtml(akr.rujukan)}</div>` : ''}
+                </td>
+              `;
+            }).join('')}
           </tr>
           <tr>
             <td class="cmp-row-lbl">Syarat TOEFL / Bahasa</td>
