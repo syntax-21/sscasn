@@ -1,13 +1,16 @@
 {
-  "name": "casnhub-2026",
-  "version": "1.1.0",
-  "private": true,
-  "type": "module",
-  "description": "CASNHub · Radar Formasi CASN 2026 (zero-build static web app)",
+  "name": "bre-music",
+  "version": "1.0.0",
+  "main": "index.js",
   "scripts": {
-    "test": "node tests/run-tests.mjs",
-    "sync": "node scripts/sync-data.mjs",
-    "sync-pdfs": "node scripts/sync-pdfs.mjs",
-    "check-data": "node scripts/sync-data.mjs --check"
+    "start": "node server.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "description": "",
+  "dependencies": {
+    "express": "^5.2.1"
   }
 }
