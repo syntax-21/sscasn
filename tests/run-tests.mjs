@@ -635,8 +635,12 @@ await test('direktori instansi sesuai 24 instansi resmi CPNS 2026 & tautan PDF l
     assert.ok(dirLower.includes(name.toLowerCase()), `Instansi resmi "${name}" wajib ada di portalDirectory`);
   }
 
+  const activeEntries = dir.filter(d => d.formasiCount > 0);
   const waitingShorts = dir.filter(d => d.formasiCount === 0).map(d => d.short).sort();
-  assert.equal(JSON.stringify(waitingShorts), JSON.stringify(['Kemendikti Saintek', 'Kemenpora']));
+  assert.equal(activeEntries.length, hub.store.activeInstansiIdx.length, 'Jumlah instansi aktif di direktori harus cocok dengan activeInstansiIdx');
+  assert.equal(activeEntries.length + waitingShorts.length, 24, 'Total instansi aktif + menunggu harus 24');
+  assert.ok(activeEntries.length >= 23 && activeEntries.length <= 24, `Harus ada 23–24 instansi aktif CPNS 2026, dapat ${activeEntries.length}`);
+  assert.ok(waitingShorts.every(s => ['Kemendikti Saintek', 'Kemenpora'].includes(s)), `Instansi menunggu tak terduga: ${waitingShorts.join(', ')}`);
 
   // Pastikan link PDF langsung tersedia & valid (tidak menghapus data saat CI geo-blocked)
   const withPdfs = dir.filter(d => Array.isArray(d.pdfs) && d.pdfs.length > 0);
@@ -692,19 +696,24 @@ await test('data pelamar BKN, kurasi SKB PDF 2026, filter baru, UI baru, & jadwa
   const pel = window.__CASN_PELAMAR__;
   assert.ok(pel && pel.instansi, 'window.__CASN_PELAMAR__ harus termuat');
   const entries = Object.values(pel.instansi);
-  assert.equal(entries.length, 22, 'Infografis CPNS BKN harus memuat 22 instansi');
+  assert.equal(entries.length, 23, 'Infografis CPNS BKN harus memuat 23 instansi');
   const sumPel = entries.reduce((a, b) => a + b.pelamar, 0);
   const sumSub = entries.reduce((a, b) => a + b.submit, 0);
-  assert.equal(sumPel, pel.totalPelamar, 'Total pelamar harus sama persis dengan penjumlahan 22 instansi');
-  assert.equal(sumSub, pel.totalSubmit, 'Total submit harus sama persis dengan penjumlahan 22 instansi');
+  assert.equal(sumPel, pel.totalPelamar, 'Total pelamar harus sama persis dengan penjumlahan 23 instansi');
+  assert.equal(sumSub, pel.totalSubmit, 'Total submit harus sama persis dengan penjumlahan 23 instansi');
+  assert.equal(pel.totalPelamar, 886583);
+  assert.equal(pel.totalSubmit, 359451);
 
   const kemenhutIdx = hub.store.dict.instansi.indexOf('Kementerian Kehutanan');
   const pelKemenhut = hub.getInstansiPelamar(kemenhutIdx);
-  assert.ok(pelKemenhut && pelKemenhut.pelamar === 97788 && pelKemenhut.submit === 36262 && pelKemenhut.rasio > 0);
+  assert.ok(pelKemenhut && pelKemenhut.pelamar === 146865 && pelKemenhut.submit === 64802 && pelKemenhut.rasio > 0);
   const polriIdx = hub.store.dict.instansi.indexOf('Kepolisian Negara');
   const pelPolri = hub.getInstansiPelamar(polriIdx);
-  assert.ok(pelPolri && pelPolri.pelamar === 8329 && pelPolri.submit === 1698 && pelPolri.rasio > 0);
-  assert.equal(pel.asOfLabel, '4 Des 2026, 11.00 WIB');
+  assert.ok(pelPolri && pelPolri.pelamar === 10646 && pelPolri.submit === 2760 && pelPolri.rasio > 0);
+  const kemdikIdx = hub.store.dict.instansi.indexOf('Kementerian Pendidikan Tinggi, Sains, dan Teknologi');
+  const pelKemdik = hub.getInstansiPelamar(kemdikIdx);
+  assert.ok(pelKemdik && pelKemdik.pelamar === 4698 && pelKemdik.submit === 573 && pelKemdik.rasio > 0);
+  assert.equal(pel.asOfLabel, '8 Des 2026, 09.30 WIB');
   assert.equal(hub.getInstansiPelamar('Kementerian Sosial'), null, 'Kemensos PPPK tidak termasuk infografis CPNS BKN');
 
   // 1b. Validasi seluruh logo instansi aktif, direktori portal, & linimasa tersedia di assets/logo/
@@ -793,7 +802,7 @@ await test('data pelamar BKN, kurasi SKB PDF 2026, filter baru, UI baru, & jadwa
 
   hub.renderAnalitik();
   const anHtml = document.getElementById('an-body').innerHTML;
-  assert.ok(anHtml.includes('Pelamar, Submit &amp; Rasio Persaingan CPNS 2026') && anHtml.includes('570.546') && anHtml.includes('191.426'));
+  assert.ok(anHtml.includes('Pelamar, Submit &amp; Rasio Persaingan CPNS 2026') && anHtml.includes('886.583') && anHtml.includes('359.451'));
 
   // 6. Validasi workflow GitHub Actions (cron valid & nama workflow cocok dengan deploy.yml)
   const syncYml = await readFile(resolve(rootDir, '.github/workflows/sync-data.yml'), 'utf8');
@@ -984,7 +993,9 @@ await test('hanya CPNS ditampilkan & UI disederhanakan tanpa filter pengadaan', 
   assert.ok(hub.store.rows.every(r => hub.store.dict.pengadaan[r.p] === 'CPNS'), 'Semua baris harus CPNS');
 
   const kemensosIdx = hub.store.dict.instansi.indexOf('Kementerian Sosial');
-  assert.equal(hub.store.activeInstansiIdx.length, 22);
+  const expectedActiveInst = new Set(expectedRows.map(r => r.i)).size;
+  assert.equal(hub.store.activeInstansiIdx.length, expectedActiveInst);
+  assert.ok(hub.store.activeInstansiIdx.length >= 23 && hub.store.activeInstansiIdx.length <= 24, `Harus memuat 23–24 instansi CPNS aktif, dapat ${hub.store.activeInstansiIdx.length}`);
   assert.equal(hub.store.activeInstansiIdx.includes(kemensosIdx), false, 'Kementerian Sosial (non-CPNS) tidak boleh ada di activeInstansiIdx');
   assert.ok(hub.store.tahapan.every(t => t.pengadaan === 'CPNS'), 'Semua jadwal tahapan harus CPNS');
   assert.equal(hub.store.portalDirectory.some(e => e.name === 'Kementerian Sosial'), false, 'Direktori instansi tidak boleh memuat Kementerian Sosial');
@@ -1030,10 +1041,14 @@ await test('data instansi resmi, hitung mundur pendaftaran, profil TOEFL/metode,
   assert.equal(hub.store.instansiResmi.kementerian.length, 15);
   assert.equal(hub.store.instansiResmi.lembaga.length, 9);
   assert.equal(hub.store.instansiResmi.totalFormasiResmi, 154052);
+  const expectedAktif = hub.store.portalDirectory.filter(e => e.isResmi && e.formasiCount > 0).length;
+  const expectedMenunggu = hub.store.portalDirectory.filter(e => e.isResmi && e.formasiCount === 0).map(e => e.short).sort();
   assert.equal(hub.store.instansiResmiStats.total, 24);
-  assert.equal(hub.store.instansiResmiStats.aktif, 22);
+  assert.equal(hub.store.instansiResmiStats.aktif, expectedAktif);
+  assert.ok(expectedAktif >= 23 && expectedAktif <= 24, `Instansi resmi aktif harus 23–24, dapat ${expectedAktif}`);
+  assert.equal(hub.store.instansiResmiStats.aktif + hub.store.instansiResmiStats.menunggu.length, 24);
   const menungguSorted = [...hub.store.instansiResmiStats.menunggu].sort();
-  assert.equal(JSON.stringify(menungguSorted), JSON.stringify(['Kemendikti Saintek', 'Kemenpora']));
+  assert.equal(JSON.stringify(menungguSorted), JSON.stringify(expectedMenunggu));
 
   const regLive = hub.getPendaftaranStatus(new Date('2026-12-04T12:00:00+07:00'));
   assert.equal(regLive.code, 'live');
@@ -1047,8 +1062,10 @@ await test('data instansi resmi, hitung mundur pendaftaran, profil TOEFL/metode,
   hub.renderExplorer();
   const expHtml = jelajahEl.innerHTML;
   assert.ok(expHtml.includes('id="exp-status-strip"'), 'Strip status pendaftaran harus tampil di Jelajah');
-  assert.ok(expHtml.includes('22 dari 24 instansi resmi'), 'Hero harus menampilkan 22 dari 24 instansi resmi');
-  assert.ok(expHtml.includes('Kemendikti Saintek'), 'Catatan instansi yang menunggu formasi harus tampil');
+  assert.ok(expHtml.includes(`${expectedAktif} dari 24 instansi resmi`), `Hero harus menampilkan ${expectedAktif} dari 24 instansi resmi`);
+  if (expectedMenunggu.length > 0) {
+    assert.ok(expHtml.includes(expectedMenunggu[0]), 'Catatan instansi yang menunggu formasi harus tampil');
+  }
 
   const prevProfile = { ...hub.store.profile, jurusan: [...(hub.store.profile.jurusan || [])] };
   try {

@@ -1,6 +1,6 @@
 # CASNHub · Radar Formasi CPNS 2026
 
-Website statis ringan (*zero-build*, siap deploy langsung ke **GitHub Pages**) untuk menjelajah, membandingkan, dan menganalisis formasi **CPNS 2026** lintas instansi — memuat **21.429 formasi / 132.498 kursi** pada **22 instansi CPNS** yang bersumber dari mirror API SSCASN serta kurasi manual pengumuman resmi instansi TA 2026 (jalur non-CPNS seperti PPPK Guru, PPPK Teknis, dan Sekolah Kedinasan disembunyikan di antarmuka).
+Website statis ringan (*zero-build*, siap deploy langsung ke **GitHub Pages**) untuk menjelajah, membandingkan, dan menganalisis formasi **CPNS 2026** lintas instansi — memuat **28.683 formasi / 142.954 kursi** pada **23 instansi CPNS aktif** (dari 24 instansi resmi CPNS 2026) yang bersumber dari mirror API SSCASN serta kurasi manual pengumuman resmi instansi TA 2026 (jalur non-CPNS seperti PPPK Guru, PPPK Teknis, dan Sekolah Kedinasan disembunyikan di antarmuka).
 
 ## Fitur Utama
 
