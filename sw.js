@@ -1,4 +1,4 @@
-const CACHE_NAME = 'casnhub-v26';
+const CACHE_NAME = 'casnhub-v27';
 const SHELL_ASSETS = [
   './',
   './index.html',
