@@ -701,19 +701,19 @@ await test('data pelamar BKN, kurasi SKB PDF 2026, filter baru, UI baru, & jadwa
   const sumSub = entries.reduce((a, b) => a + b.submit, 0);
   assert.equal(sumPel, pel.totalPelamar, 'Total pelamar harus sama persis dengan penjumlahan 23 instansi');
   assert.equal(sumSub, pel.totalSubmit, 'Total submit harus sama persis dengan penjumlahan 23 instansi');
-  assert.equal(pel.totalPelamar, 1170816);
-  assert.equal(pel.totalSubmit, 539239);
+  assert.equal(pel.totalPelamar, 1344547);
+  assert.equal(pel.totalSubmit, 654546);
 
   const kemenhutIdx = hub.store.dict.instansi.indexOf('Kementerian Kehutanan');
   const pelKemenhut = hub.getInstansiPelamar(kemenhutIdx);
-  assert.ok(pelKemenhut && pelKemenhut.pelamar === 188965 && pelKemenhut.submit === 93205 && pelKemenhut.rasio > 0);
+  assert.ok(pelKemenhut && pelKemenhut.pelamar === 215375 && pelKemenhut.submit === 111608 && pelKemenhut.rasio > 0);
   const polriIdx = hub.store.dict.instansi.indexOf('Kepolisian Negara');
   const pelPolri = hub.getInstansiPelamar(polriIdx);
-  assert.ok(pelPolri && pelPolri.pelamar === 12667 && pelPolri.submit === 4192 && pelPolri.rasio > 0);
+  assert.ok(pelPolri && pelPolri.pelamar === 13710 && pelPolri.submit === 4934 && pelPolri.rasio > 0);
   const kemdikIdx = hub.store.dict.instansi.indexOf('Kementerian Pendidikan Tinggi, Sains, dan Teknologi');
   const pelKemdik = hub.getInstansiPelamar(kemdikIdx);
-  assert.ok(pelKemdik && pelKemdik.pelamar === 25658 && pelKemdik.submit === 8258 && pelKemdik.rasio > 0);
-  assert.equal(pel.asOfLabel, '11 Des 2026, 12.30 WIB');
+  assert.ok(pelKemdik && pelKemdik.pelamar === 37007 && pelKemdik.submit === 13816 && pelKemdik.rasio > 0);
+  assert.equal(pel.asOfLabel, '13 Des 2026, 15.00 WIB');
   assert.equal(hub.getInstansiPelamar('Kementerian Sosial'), null, 'Kemensos PPPK tidak termasuk infografis CPNS BKN');
 
   // 1b. Validasi seluruh logo instansi aktif, direktori portal, & linimasa tersedia di assets/logo/
@@ -802,7 +802,7 @@ await test('data pelamar BKN, kurasi SKB PDF 2026, filter baru, UI baru, & jadwa
 
   hub.renderAnalitik();
   const anHtml = document.getElementById('an-body').innerHTML;
-  assert.ok(anHtml.includes('Pelamar, Submit &amp; Rasio Persaingan CPNS 2026') && anHtml.includes('1.170.816') && anHtml.includes('539.239'));
+  assert.ok(anHtml.includes('Pelamar, Submit &amp; Rasio Persaingan CPNS 2026') && anHtml.includes('1.344.547') && anHtml.includes('654.546'));
 
   // 6. Validasi workflow GitHub Actions (cron valid & nama workflow cocok dengan deploy.yml)
   const syncYml = await readFile(resolve(rootDir, '.github/workflows/sync-data.yml'), 'utf8');
