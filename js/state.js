@@ -450,6 +450,20 @@ function fmtPct(n) {
   return Number(n || 0).toLocaleString('id-ID', { maximumFractionDigits: 1 });
 }
 
+function fmtRatio(ratio) {
+  const num = Number(ratio);
+  if (ratio == null || !Number.isFinite(num) || num <= 0) return '';
+  const rounded = Math.round(num * 10) / 10;
+  if (rounded === 0) return `1:${num.toLocaleString('id-ID', { maximumFractionDigits: 2 })}`;
+  return `1:${rounded.toLocaleString('id-ID', { maximumFractionDigits: 1 })}`;
+}
+
+function getRatioTone(ratio) {
+  const num = Number(ratio);
+  if (!Number.isFinite(num)) return '';
+  return num >= 15 ? 'tag-rose' : (num >= 5 ? 'tag-amber' : 'tag-emerald');
+}
+
 function fmtRp(n) {
   if (n == null || Number.isNaN(Number(n))) return '—';
   return 'Rp ' + numFmt.format(Math.round(Number(n)));
@@ -2434,6 +2448,8 @@ function getGroupedRows(rows, sortMode = store.filters.sort) {
     getInstansiAkreditasi,
     fmtNum,
     fmtPct,
+    fmtRatio,
+    getRatioTone,
     fmtRp,
     fmtRpShort,
     fmtSalaryRange,
