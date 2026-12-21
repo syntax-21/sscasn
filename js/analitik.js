@@ -6,7 +6,7 @@
 
   const {
     store, PROVINCES, METODE_META, AKREDITASI_META, renderInstansiLogo, escapeHtml, fmtNum, fmtPct,
-    fmtRpShort, fmtDateTimeID, syncHashFromState, bindActivate
+    fmtRatio, getRatioTone, fmtRpShort, fmtDateTimeID, syncHashFromState, bindActivate
   } = window.CASNHub;
 
 const SALARY_BUCKETS = [
@@ -481,7 +481,8 @@ function renderPelamarCompetitionCard(dict) {
         ${rows.map(r => {
           const valForBar = pelamarSortMode === 'pelamar_desc' ? r.pelamar : (r.rasio || 0);
           const pct = Math.max(1.5, (valForBar / maxBarVal) * 100);
-          const ratioTone = r.rasio != null && r.rasio >= 15 ? 'tag-rose' : (r.rasio != null && r.rasio >= 5 ? 'tag-amber' : 'tag-emerald');
+          const ratioTone = getRatioTone(r.rasio);
+          const ratioLbl = r.rasio != null ? fmtRatio(r.rasio) : '';
           return `
             <div class="bar-row clickable pelamar-comp-row" tabindex="0" role="button" data-jump-inst="${r.instIdx}" title="Lihat formasi ${escapeHtml(r.name)} di Jelajah">
               <div class="bar-meta pelamar-comp-meta">
@@ -493,7 +494,7 @@ function renderPelamarCompetitionCard(dict) {
                   <span><strong>${fmtNum(r.pelamar)}</strong> pelamar</span>
                   <span class="pelamar-sub-muted">· ${fmtNum(r.submit)} submit (${fmtPct(r.submitPct)}%)</span>
                   <span class="pelamar-sub-muted">· ${fmtNum(r.kebutuhan)} kursi</span>
-                  ${r.rasio != null ? `<span class="tag ${ratioTone}" style="font-size:10.5px;padding:1px 6px;">${r.rasio.toFixed(2).replace('.', ',')} / kursi</span>` : ''}
+                  ${ratioLbl ? `<span class="tag ${ratioTone}" style="font-size:10.5px;padding:1px 6px;" title="Rasio persaingan rata-rata 1 kursi : ${r.rasio.toFixed(2).replace('.', ',')} pelamar">${escapeHtml(ratioLbl)}</span>` : ''}
                 </span>
               </div>
               <div class="bar-track">
@@ -504,7 +505,7 @@ function renderPelamarCompetitionCard(dict) {
         }).join('')}
       </div>
       <div style="margin-top:10px;font-size:11.5px;color:var(--ink-3);">
-        ${escapeHtml(pelData.sourceNote || '')} Klik baris instansi untuk langsung membuka daftar formasinya di Jelajah.
+        ${escapeHtml(pelData.sourceNote || '')} Rasio <strong>1:X</strong> menunjukkan 1 kursi berbanding rata-rata X pelamar. Klik baris instansi untuk langsung membuka daftar formasinya di Jelajah.
       </div>
     </div>
   `;
