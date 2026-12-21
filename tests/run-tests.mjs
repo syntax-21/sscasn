@@ -699,10 +699,19 @@ await test('data pelamar BKN, kurasi SKB PDF 2026, filter baru, UI baru, & jadwa
   assert.equal(entries.length, 23, 'Infografis CPNS BKN harus memuat 23 instansi');
   const sumPel = entries.reduce((a, b) => a + b.pelamar, 0);
   const sumSub = entries.reduce((a, b) => a + b.submit, 0);
-  assert.equal(sumPel, pel.totalPelamar, 'Total pelamar harus sama persis dengan penjumlahan 23 instansi');
-  assert.equal(sumSub, pel.totalSubmit, 'Total submit harus sama persis dengan penjumlahan 23 instansi');
-  assert.equal(pel.totalPelamar, 2190524);
-  assert.equal(pel.totalSubmit, 1329711);
+  const hasSeparateTotalDate = Boolean(pel.totalAsOfLabel && pel.totalAsOfLabel !== pel.asOfLabel);
+  if (hasSeparateTotalDate) {
+    assert.equal(sumPel, 2190524, 'Jumlah pelamar 23 instansi harus sesuai snapshot rincian 18 Des 2026');
+    assert.equal(sumSub, 1329711, 'Jumlah submit 23 instansi harus sesuai snapshot rincian 18 Des 2026');
+    assert.ok(pel.totalPelamar >= sumPel, 'Total pelamar terbaru tidak boleh lebih kecil dari snapshot rincian lama');
+    assert.ok(pel.totalSubmit >= sumSub, 'Total submit terbaru tidak boleh lebih kecil dari snapshot rincian lama');
+    assert.equal(pel.totalAsOfLabel, '21 Des 2026');
+  } else {
+    assert.equal(sumPel, pel.totalPelamar, 'Total pelamar harus sama persis dengan penjumlahan 23 instansi');
+    assert.equal(sumSub, pel.totalSubmit, 'Total submit harus sama persis dengan penjumlahan 23 instansi');
+  }
+  assert.equal(pel.totalPelamar, 3217145);
+  assert.equal(pel.totalSubmit, 2577727);
 
   const kemenhutIdx = hub.store.dict.instansi.indexOf('Kementerian Kehutanan');
   const pelKemenhut = hub.getInstansiPelamar(kemenhutIdx);
@@ -802,7 +811,7 @@ await test('data pelamar BKN, kurasi SKB PDF 2026, filter baru, UI baru, & jadwa
 
   hub.renderAnalitik();
   const anHtml = document.getElementById('an-body').innerHTML;
-  assert.ok(anHtml.includes('Pelamar, Submit &amp; Rasio Persaingan CPNS 2026') && anHtml.includes('2.190.524') && anHtml.includes('1.329.711'));
+  assert.ok(anHtml.includes('Pelamar, Submit &amp; Rasio Persaingan CPNS 2026') && anHtml.includes('3.217.145') && anHtml.includes('2.577.727') && anHtml.includes('21 Des 2026') && anHtml.includes('18 Des 2026, 09.00 WIB'));
 
   // 6. Validasi workflow GitHub Actions (cron valid & nama workflow cocok dengan deploy.yml)
   const syncYml = await readFile(resolve(rootDir, '.github/workflows/sync-data.yml'), 'utf8');
