@@ -1,7 +1,7 @@
 // data/portal-instansi.js — Direktori Portal Resmi & Tautan PDF Pengumuman Instansi CASN 2026
 // Diperbarui otomatis oleh scripts/sync-pdfs.mjs tanpa menimpa portal resmi yang sudah dikurasi.
 window.__CASN_PORTALS__ = {
-  "updatedAt": "2026-12-04T09:30:29.259Z",
+  "updatedAt": "2026-12-21T12:41:26.868Z",
   "instansi": [
     {
       "short": "Kemenhut",
@@ -268,6 +268,12 @@ window.__CASN_PORTALS__ = {
           "url": "https://rekrutmen.kejaksaan.go.id/media/pengumuman/2026/PENG-1_2026_Pengadaan_CPNS_2026_signed.pdf",
           "downloadUrl": "https://rekrutmen.kejaksaan.go.id/media/pengumuman/2026/PENG-1_2026_Pengadaan_CPNS_2026_signed.pdf",
           "kind": "pdf"
+        },
+        {
+          "title": "Unduh PDF",
+          "url": "https://rekrutmen.kejaksaan.go.id/media/uploads/news/attachment//newsattachment1797846493541fbc07cd3e4b4c8693d302fb46065a.pdf",
+          "downloadUrl": "https://rekrutmen.kejaksaan.go.id/media/uploads/news/attachment//newsattachment1797846493541fbc07cd3e4b4c8693d302fb46065a.pdf",
+          "kind": "pdf"
         }
       ]
     },
@@ -517,6 +523,12 @@ window.__CASN_PORTALS__ = {
           "title": "PENGUMUMAN PEMBUKAAN SELEKSI PENGADAAN CPNS KEMLU TA 2026 signed",
           "url": "https://e-casn.kemlu.go.id/assets/lib/2026/00006-PENGUMUMAN%20PEMBUKAAN%20SELEKSI%20PENGADAAN%20CPNS%20KEMLU%20TA%202026-signed.pdf",
           "downloadUrl": "https://e-casn.kemlu.go.id/assets/lib/2026/00006-PENGUMUMAN%20PEMBUKAAN%20SELEKSI%20PENGADAAN%20CPNS%20KEMLU%20TA%202026-signed.pdf",
+          "kind": "pdf"
+        },
+        {
+          "title": "PENGUMUMAN PENYESUAIAN JADWAL SELEKSI PENGADAAN CPNS KEMLU TA 2026 signed",
+          "url": "https://e-casn.kemlu.go.id/assets/lib/2026/00007-PENGUMUMAN%20PENYESUAIAN%20JADWAL%20SELEKSI%20PENGADAAN%20CPNS%20KEMLU%20TA%202026-signed.pdf",
+          "downloadUrl": "https://e-casn.kemlu.go.id/assets/lib/2026/00007-PENGUMUMAN%20PENYESUAIAN%20JADWAL%20SELEKSI%20PENGADAAN%20CPNS%20KEMLU%20TA%202026-signed.pdf",
           "kind": "pdf"
         }
       ]
