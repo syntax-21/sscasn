@@ -6,7 +6,7 @@
 
   const {
     store, PROVINCES, METODE_META, AKREDITASI_META, getRowMetode, getRowAkreditasi, getInstansiBadge, getInstansiStats,
-    getInstansiPortal, renderInstansiLogo, escapeHtml, fmtNum, fmtPct,
+    getInstansiPortal, renderInstansiLogo, escapeHtml, fmtNum, fmtPct, fmtRatio,
     fmtSalaryRange, fmtRpShort, fmtDateTimeID, getFilteredRowsWithMeta, getGroupedRows,
     getEffectiveFilters, getPendaftaranStatus, syncHashFromState, syncBodyScrollLock, showToast,
     captureFocusKey, restoreFocusKey, activateFocusTrap, releaseFocusTrap, bindActivate
@@ -533,12 +533,13 @@ function renderInstansiCarouselBar(root, dict, f) {
           const portal = getInstansiPortal(st.instIdx);
           const shortLbl = portal?.short || getInstansiBadge(st.instIdx, st.name).abbr;
           const active = f.instansi === String(st.instIdx);
+          const ratioLbl = st.pelamar?.rasio != null ? fmtRatio(st.pelamar.rasio) : '';
           return `
-            <button type="button" class="inst-carousel-item ${active ? 'active' : ''}" data-car-inst="${st.instIdx}" title="${escapeHtml(st.name)} — ${fmtNum(st.formasi)} formasi · ${fmtNum(st.kebutuhan)} kursi">
+            <button type="button" class="inst-carousel-item ${active ? 'active' : ''}" data-car-inst="${st.instIdx}" title="${escapeHtml(st.name)} — ${fmtNum(st.formasi)} formasi · ${fmtNum(st.kebutuhan)} kursi${ratioLbl ? ` · Rasio ${ratioLbl}` : ''}">
               ${renderInstansiLogo(st.instIdx, 34)}
               <span class="inst-car-meta">
                 <span class="inst-car-name">${escapeHtml(shortLbl)}</span>
-                <span class="inst-car-sub mono">${fmtNum(st.formasi)} · ${fmtNum(st.kebutuhan)} kursi</span>
+                <span class="inst-car-sub mono">${fmtNum(st.formasi)} · ${fmtNum(st.kebutuhan)} kursi${ratioLbl ? ` · ${escapeHtml(ratioLbl)}` : ''}</span>
               </span>
             </button>
           `;
@@ -700,7 +701,7 @@ function renderInstansiSummaryPanel(root, f) {
             <span><strong>${fmtNum(pel.pelamar)}</strong> pelamar</span>
             <span>·</span>
             <span><strong>${fmtNum(pel.submit)}</strong> submit (${fmtPct(pel.submitPct)}%)</span>
-            ${pel.rasio != null ? `<span>·</span><span>Rasio rata-rata <strong>${pel.rasio.toFixed(2).replace('.', ',')}</strong> pelamar/kursi</span>` : ''}
+            ${pel.rasio != null ? `<span>·</span><span title="1 kursi berbanding rata-rata ${pel.rasio.toFixed(2).replace('.', ',')} pelamar">Rasio <strong>${escapeHtml(fmtRatio(pel.rasio))}</strong> (${pel.rasio.toFixed(2).replace('.', ',')} pelamar/kursi)</span>` : ''}
           </div>
           <span class="inst-pelamar-src">Sumber: ${escapeHtml(pel.source)} · ${escapeHtml(pel.asOfLabel)}</span>
         </div>
