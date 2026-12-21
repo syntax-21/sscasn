@@ -804,6 +804,26 @@ await test('data pelamar BKN, kurasi SKB PDF 2026, filter baru, UI baru, & jadwa
   assert.ok(document.getElementById('exp-instansi-bar').innerHTML.includes('inst-carousel-track'));
   const sumHtml = document.getElementById('exp-instansi-summary').innerHTML;
   assert.ok(sumHtml.includes('KP.00.01/PENG-2/SU/02/2026') && sumHtml.includes('Psikotes') && sumHtml.includes('pelamar'));
+  assert.ok(sumHtml.includes('Rasio <strong>1:'), 'Ringkasan instansi harus menampilkan rasio pembanding 1:X');
+  assert.ok(document.getElementById('exp-instansi-bar').innerHTML.includes('· 1:'), 'Carousel instansi harus menampilkan rasio pembanding 1:X');
+
+  assert.equal(hub.fmtRatio(155.82), '1:155,8');
+  assert.equal(hub.fmtRatio(7), '1:7');
+  assert.equal(hub.fmtRatio(0.04), '1:0,04');
+  assert.equal(hub.fmtRatio(null), '');
+  assert.equal(hub.fmtRatio(0), '');
+
+  hub.renderInstansiView();
+  const instHtml = document.getElementById('inst-results-region').innerHTML;
+  assert.ok(instHtml.includes('Rasio 1:'), 'Kartu direktori instansi harus menampilkan rasio pembanding 1:X');
+  const kemenkeuPortal = hub.getInstansiPortal('Kementerian Keuangan');
+  const printHtml = hub.buildInstansiSummaryPrintHtml(kemenkeuPortal);
+  assert.ok(printHtml.includes('Rasio (Kursi:Pelamar)') && printHtml.includes('1:25,9'), 'Ringkasan cetak instansi harus menampilkan rasio 1:X');
+  const kemenkeuRow = hub.store.rows.find(r => r.i === kemenkeuPortal.instIdx);
+  hub.openDetailDrawer(kemenkeuRow.id, { updateHash: false });
+  const drawerHtml = document.getElementById('detail-drawer').innerHTML;
+  assert.ok(drawerHtml.includes('Rasio <strong>1:25,9</strong>'), 'Detail drawer harus menampilkan rasio 1:X');
+  hub.closeDetailDrawer({ updateHash: false });
 
   hub.renderLinimasa();
   const guideHtml = document.getElementById('tl-guide-region').innerHTML;
@@ -812,6 +832,7 @@ await test('data pelamar BKN, kurasi SKB PDF 2026, filter baru, UI baru, & jadwa
   hub.renderAnalitik();
   const anHtml = document.getElementById('an-body').innerHTML;
   assert.ok(anHtml.includes('Pelamar, Submit &amp; Rasio Persaingan CPNS 2026') && anHtml.includes('3.217.145') && anHtml.includes('2.577.727') && anHtml.includes('21 Des 2026') && anHtml.includes('18 Des 2026, 09.00 WIB'));
+  assert.ok(anHtml.includes('>1:155,8<'), 'Kartu persaingan di Analitik harus menampilkan rasio 1:X (contoh Kemenkum 1:155,8)');
 
   // 6. Validasi workflow GitHub Actions (cron valid & nama workflow cocok dengan deploy.yml)
   const syncYml = await readFile(resolve(rootDir, '.github/workflows/sync-data.yml'), 'utf8');
