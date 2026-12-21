@@ -458,6 +458,8 @@ function renderPelamarCompetitionCard(dict) {
   const totalSubmitPct = pelData.totalPelamar > 0
     ? ((pelData.totalSubmit / pelData.totalPelamar) * 100).toFixed(1).replace('.', ',')
     : '0';
+  const totalAsOfLabel = pelData.totalAsOfLabel || pelData.asOfLabel;
+  const hasSeparateInstansiDate = Boolean(pelData.totalAsOfLabel && pelData.asOfLabel && pelData.totalAsOfLabel !== pelData.asOfLabel);
 
   return `
     <div class="chart-card span-2" id="an-pelamar-card">
@@ -465,7 +467,7 @@ function renderPelamarCompetitionCard(dict) {
         <div>
           <h2>Pelamar, Submit &amp; Rasio Persaingan CPNS 2026</h2>
           <span style="display:block;margin-top:2px;">
-            Total <strong>${fmtNum(pelData.totalPelamar)}</strong> pelamar · <strong>${fmtNum(pelData.totalSubmit)}</strong> submit (${totalSubmitPct}%) · ${rows.length} instansi CPNS — <em>${escapeHtml(pelData.source)} (${escapeHtml(pelData.asOfLabel)})</em>
+            Total <strong>${fmtNum(pelData.totalPelamar)}</strong> pelamar · <strong>${fmtNum(pelData.totalSubmit)}</strong> submit (${totalSubmitPct}%) · ${rows.length} instansi CPNS — <em>${escapeHtml(pelData.source)} (${escapeHtml(totalAsOfLabel)}${hasSeparateInstansiDate ? `; rincian instansi per ${escapeHtml(pelData.asOfLabel)}` : ''})</em>
           </span>
         </div>
         <div class="pill-toggle-group" role="group" aria-label="Urutkan statistik pelamar">
