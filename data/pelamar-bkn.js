@@ -1,13 +1,16 @@
 // data/pelamar-bkn.js — Statistik Resmi Pelamar & Submit CPNS 2026 dari Infografis BKN (@BKNgoid)
-// Sumber: Infografis Statistik Pelamar CPNS 2026 resmi Badan Kepegawaian Negara (per 18 Des 2026, 09.00 WIB).
+// Sumber: Infografis Statistik Pelamar CPNS 2026 resmi Badan Kepegawaian Negara.
+// Total nasional per 21 Des 2026; rincian per instansi masih snapshot 18 Des 2026, 09.00 WIB.
 // Catatan: Data mencakup 23 instansi pembuka CPNS 2026 yang sudah tayang di SSCASN; Kemenpora belum dibuka dan Kementerian Sosial (PPPK Sekolah Rakyat) tidak termasuk infografis ini.
 window.__CASN_PELAMAR__ = {
   "asOf": "2026-12-18T09:00:00+07:00",
   "asOfLabel": "18 Des 2026, 09.00 WIB",
+  "totalAsOf": "2026-12-21",
+  "totalAsOfLabel": "21 Des 2026",
   "source": "Infografis Resmi BKN (@BKNgoid)",
-  "sourceNote": "Snapshot statistik pelamar & submit CPNS 2026 yang dipublikasikan resmi oleh BKN (per 18 Des 2026, 09.00 WIB). Angka terus bergerak selama masa pendaftaran berlangsung.",
-  "totalPelamar": 2190524,
-  "totalSubmit": 1329711,
+  "sourceNote": "Total pelamar & submit nasional per 21 Des 2026. Rincian per instansi di bawah masih snapshot 18 Des 2026, 09.00 WIB (total 2.190.524 pelamar / 1.329.711 submit). Angka terus bergerak selama masa pendaftaran berlangsung.",
+  "totalPelamar": 3217145,
+  "totalSubmit": 2577727,
   "instansi": {
     "Kementerian Kehutanan": { "pelamar": 341558, "submit": 210770 },
     "Kementerian Imigrasi dan Pemasyarakatan": { "pelamar": 287625, "submit": 177461 },
