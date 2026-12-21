@@ -6,7 +6,7 @@
 
   const {
     store, PROVINCES, DOC_CATEGORIES, stripHtmlTags, renderInstansiLogo, escapeHtml,
-    normalizeExternalUrl, getRowMetode, getRowAkreditasi, getInstansiPortal, getInstansiPelamar, fmtNum, fmtPct, fmtSalaryFull, fmtDateID,
+    normalizeExternalUrl, getRowMetode, getRowAkreditasi, getInstansiPortal, getInstansiPelamar, fmtNum, fmtPct, fmtRatio, fmtSalaryFull, fmtDateID,
     getStageStatus, getRelatedTahapan, getEffectiveFilters, syncHashFromState, syncBodyScrollLock,
     copyTextToClipboard, showToast, captureFocusKey, restoreFocusKey, activateFocusTrap, releaseFocusTrap
   } = window.CASNHub;
@@ -200,7 +200,7 @@ function renderDetailDrawer() {
         <details class="drawer-section drawer-fold">
           <summary>
             <span>Statistik Pelamar Instansi (CPNS 2026)</span>
-            <span class="mono" style="font-size:11px;color:var(--ink-2);text-transform:none;">${fmtNum(pelamar.pelamar)} pelamar</span>
+            <span class="mono" style="font-size:11px;color:var(--ink-2);text-transform:none;">${fmtNum(pelamar.pelamar)} pelamar${pelamar.rasio != null ? ` · ${escapeHtml(fmtRatio(pelamar.rasio))}` : ''}</span>
           </summary>
           <div class="drawer-pelamar-box" style="margin-top:8px;margin-bottom:0;">
             <div class="drawer-pelamar-top">
@@ -211,7 +211,7 @@ function renderDetailDrawer() {
               <span><strong>${fmtNum(pelamar.pelamar)}</strong> pelamar</span>
               <span>·</span>
               <span><strong>${fmtNum(pelamar.submit)}</strong> submit (${fmtPct(pelamar.submitPct)}%)</span>
-              ${pelamar.rasio != null ? `<span>·</span><span>Rata-rata <strong>${pelamar.rasio.toFixed(2).replace('.', ',')}</strong> pelamar/kursi</span>` : ''}
+              ${pelamar.rasio != null ? `<span>·</span><span title="1 kursi berbanding rata-rata ${pelamar.rasio.toFixed(2).replace('.', ',')} pelamar">Rasio <strong>${escapeHtml(fmtRatio(pelamar.rasio))}</strong> (${pelamar.rasio.toFixed(2).replace('.', ',')} pelamar/kursi)</span>` : ''}
             </div>
           </div>
         </details>
