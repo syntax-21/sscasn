@@ -6,7 +6,7 @@
 
   const {
     store, PROVINCES, INSTANSI_RESMI_CPNS_2026, renderInstansiLogo, escapeHtml, stripHtmlTags,
-    fmtNum, fmtSalaryRange, fmtSalaryFull, fmtDateID, fmtDateTimeID,
+    getInstansiPelamar, fmtNum, fmtRatio, getRatioTone, fmtSalaryRange, fmtSalaryFull, fmtDateID, fmtDateTimeID,
     syncHashFromState, showToast
   } = window.CASNHub;
 
@@ -49,6 +49,8 @@ function buildInstansiSummaryPrintHtml(entry) {
   const reks = (store.tahapan || []).filter(t => t.instansi === entry.name);
   const rek = reks[0];
   const salStr = entry.gajiMin || entry.gajiMax ? fmtSalaryFull([entry.gajiMin, entry.gajiMax]) : 'Belum dicantumkan';
+  const pel = entry.instIdx >= 0 ? getInstansiPelamar(entry.instIdx) : null;
+  const ratioLbl = pel?.rasio != null ? fmtRatio(pel.rasio) : '';
 
   return `
     <div class="print-sheet-head">
@@ -66,6 +68,7 @@ function buildInstansiSummaryPrintHtml(entry) {
       <div><strong>${fmtNum(entry.formasiCount)}</strong><span>Total Formasi</span></div>
       <div><strong>${fmtNum(entry.kebutuhanCount)}</strong><span>Kebutuhan Kursi</span></div>
       <div><strong>${escapeHtml(salStr)}</strong><span>Rentang Gaji</span></div>
+      ${ratioLbl ? `<div><strong>${escapeHtml(ratioLbl)}</strong><span>Rasio (Kursi:Pelamar)</span></div>` : ''}
     </div>
 
     ${topJabs.length ? `
@@ -277,6 +280,9 @@ function renderInstansiCard(entry) {
   const headPdfs = pdfs.slice(0, 2);
   const extraPdfs = pdfs.slice(2);
   const fallbackPage = entry.announcementUrl || entry.casnUrl || entry.portalUrl;
+  const pel = entry.instIdx >= 0 ? getInstansiPelamar(entry.instIdx) : null;
+  const ratioLbl = pel?.rasio != null ? fmtRatio(pel.rasio) : '';
+  const ratioTone = getRatioTone(pel?.rasio);
 
   return `
     <article class="inst-card">
@@ -303,6 +309,7 @@ function renderInstansiCard(entry) {
         <div class="tag-row">
           <span class="tag mono">${fmtNum(entry.kebutuhanCount)} kursi</span>
           <span class="tag mono">${fmtNum(entry.formasiCount)} formasi</span>
+          ${ratioLbl ? `<span class="tag ${ratioTone} mono" title="Rasio persaingan rata-rata 1 kursi : ${pel.rasio.toFixed(2).replace('.', ',')} pelamar (${fmtNum(pel.pelamar)} pelamar · ${escapeHtml(pel.source)} ${escapeHtml(pel.asOfLabel)})">Rasio ${escapeHtml(ratioLbl)}</span>` : ''}
           ${sal ? `<span class="tag tag-emerald mono">${sal}</span>` : ''}
         </div>
       ` : `
