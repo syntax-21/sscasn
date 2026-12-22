@@ -1,7 +1,7 @@
 // data/portal-instansi.js — Direktori Portal Resmi & Tautan PDF Pengumuman Instansi CASN 2026
 // Diperbarui otomatis oleh scripts/sync-pdfs.mjs tanpa menimpa portal resmi yang sudah dikurasi.
 window.__CASN_PORTALS__ = {
-  "updatedAt": "2026-12-21T12:41:26.868Z",
+  "updatedAt": "2026-12-22T05:49:35.881Z",
   "instansi": [
     {
       "short": "Kemenhut",
@@ -215,6 +215,12 @@ window.__CASN_PORTALS__ = {
           "title": "Pengumuman Pengadaan CPNS Kementerian HAM TA 2026",
           "url": "https://cdn3.kemenham.go.id/Pengumuman%20Pengadaan%20CPNS%20Kementerian%20HAM%20TA%202026.pdf",
           "downloadUrl": "https://cdn3.kemenham.go.id/Pengumuman%20Pengadaan%20CPNS%20Kementerian%20HAM%20TA%202026.pdf",
+          "kind": "pdf"
+        },
+        {
+          "title": "S Penyesuaian Jadwal Seleksi CPNS 2026 Instansi",
+          "url": "https://cdn3.kemenham.go.id/S-Penyesuaian%20Jadwal%20Seleksi%20CPNS%202026%20Instansi.pdf",
+          "downloadUrl": "https://cdn3.kemenham.go.id/S-Penyesuaian%20Jadwal%20Seleksi%20CPNS%202026%20Instansi.pdf",
           "kind": "pdf"
         }
       ]
